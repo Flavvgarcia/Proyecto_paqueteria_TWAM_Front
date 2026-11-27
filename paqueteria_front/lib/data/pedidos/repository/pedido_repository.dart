@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api_client.dart';
 import '../models/pedido.dart';
+import '../models/pedido_create_request.dart';
 import '../models/pedido_detalle.dart';
 
 class PedidoRepository {
@@ -44,13 +45,15 @@ class PedidoRepository {
     return PedidoDetalle.fromJson(Map<String, dynamic>.from(data));
   }
 
-  Future<Pedido> create(Pedido pedido) async {
-    final response = await _client.post(_path, data: pedido.toJson());
-    final data = _unwrapResponse(response.data);
-    if (data is! Map) {
-      throw const FormatException('El servidor no devolvio el pedido creado.');
-    }
-    return Pedido.fromJson(Map<String, dynamic>.from(data));
+  Future<void> create(
+    PedidoCreateRequest request, {
+    required String idempotencyKey,
+  }) async {
+    await _client.post(
+      _path,
+      data: request.toJson(),
+      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+    );
   }
 
   Future<Pedido> update(String key, Pedido pedido) async {

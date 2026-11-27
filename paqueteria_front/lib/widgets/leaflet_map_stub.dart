@@ -14,3 +14,15 @@ Widget buildLeafletMap({
     ),
   );
 }
+
+Widget buildDestinationPicker({
+  required CoordenadaPedido initialCenter,
+  required ValueChanged<CoordenadaPedido> onSelected,
+}) {
+  return const ColoredBox(
+    color: Color(0xFFE9EDF5),
+    child: Center(
+      child: Text('La selección del destino está disponible en Flutter Web.'),
+    ),
+  );
+}

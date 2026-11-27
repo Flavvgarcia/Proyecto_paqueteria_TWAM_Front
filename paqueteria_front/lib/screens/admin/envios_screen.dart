@@ -1,12 +1,16 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../data/pedidos/models/pedido.dart';
+import '../../data/pedidos/models/pedido_create_request.dart';
+import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../widgets/admin_layout.dart';
+import '../../widgets/leaflet_map.dart';
 
 class EnviosScreen extends StatefulWidget {
   const EnviosScreen({super.key});
@@ -111,7 +115,25 @@ class _EnviosScreenState extends State<EnviosScreen> {
     }
   }
 
-  Future<void> _crearOActualizar({Pedido? pedido}) async {
+  Future<void> _crearPedido() async {
+    final creado = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _PedidoCreateDialog(
+        onSubmit: (request, idempotencyKey) =>
+            _service.crear(request, idempotencyKey: idempotencyKey),
+      ),
+    );
+    if (creado != true) return;
+
+    await _cargarPedidos();
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Pedido creado')));
+    }
+  }
+
+  Future<void> _editarPedido(Pedido pedido) async {
     final result = await showDialog<Pedido>(
       context: context,
       builder: (_) => _PedidoDialog(pedido: pedido),
@@ -119,21 +141,12 @@ class _EnviosScreenState extends State<EnviosScreen> {
     if (result == null) return;
 
     try {
-      if (pedido == null) {
-        await _service.crear(result);
-      } else {
-        final key = pedido.id?.toString() ?? pedido.folio;
-        await _service.actualizar(key, result);
-      }
+      final key = pedido.id?.toString() ?? pedido.folio;
+      await _service.actualizar(key, result);
       await _cargarPedidos();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              pedido == null ? 'Pedido creado' : 'Pedido actualizado',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Pedido actualizado')));
       }
     } catch (error) {
       if (mounted) {
@@ -221,7 +234,7 @@ class _EnviosScreenState extends State<EnviosScreen> {
             ],
           );
           final createButton = FilledButton.icon(
-            onPressed: () => _crearOActualizar(),
+            onPressed: _crearPedido,
             icon: const Icon(Icons.add),
             label: const Text('Nuevo envío'),
             style: FilledButton.styleFrom(
@@ -375,7 +388,7 @@ class _EnviosScreenState extends State<EnviosScreen> {
                     vehicleLabel: _vehicleLabel,
                     statusLabel: _statusLabel,
                     onOpen: _abrirDetalles,
-                    onEdit: (pedido) => _crearOActualizar(pedido: pedido),
+                    onEdit: _editarPedido,
                     onDelete: _eliminar,
                   ),
                 const SizedBox(height: 16),
@@ -735,6 +748,518 @@ class _MessagePanel extends StatelessWidget {
           ),
           if (action != null) ...[const SizedBox(height: 8), action!],
         ],
+      ),
+    );
+  }
+}
+
+class _PedidoCreateDialog extends StatefulWidget {
+  const _PedidoCreateDialog({required this.onSubmit});
+
+  final Future<void> Function(
+    PedidoCreateRequest request,
+    String idempotencyKey,
+  )
+  onSubmit;
+
+  @override
+  State<_PedidoCreateDialog> createState() => _PedidoCreateDialogState();
+}
+
+class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _peso = TextEditingController();
+  final _largo = TextEditingController();
+  final _ancho = TextEditingController();
+  final _alto = TextEditingController();
+  final _valorDeclarado = TextEditingController();
+  bool _fragil = false;
+  bool _refrigerado = false;
+  String _prioridad = 'normal';
+  String _zonaDestino = 'centro';
+  String _trafico = 'medio';
+  CoordenadaPedido? _destino;
+  bool _submitting = false;
+  String? _error;
+  String? _lastPayload;
+  String? _idempotencyKey;
+
+  static const _mapCenter = CoordenadaPedido(
+    latitude: 19.7024,
+    longitude: -101.1923,
+  );
+  static const _prioridades = ['normal', 'express', 'mismo_dia'];
+  static const _zonas = ['centro', 'residencial', 'periferia', 'rural'];
+  static const _traficos = ['bajo', 'medio', 'alto'];
+
+  @override
+  void dispose() {
+    _peso.dispose();
+    _largo.dispose();
+    _ancho.dispose();
+    _alto.dispose();
+    _valorDeclarado.dispose();
+    super.dispose();
+  }
+
+  String? _validateNumber(
+    String? value, {
+    required String label,
+    required double minimum,
+    required double maximum,
+    bool allowZero = false,
+  }) {
+    final number = double.tryParse(value?.trim() ?? '');
+    if (number == null || !number.isFinite) return 'Ingresa $label válido';
+    if (allowZero ? number < minimum : number <= minimum) {
+      return allowZero
+          ? '$label debe ser al menos $minimum'
+          : '$label debe ser mayor que $minimum';
+    }
+    if (number > maximum) return '$label no puede superar $maximum';
+    return null;
+  }
+
+  String _generateIdempotencyKey() {
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0F) | 0x40;
+    bytes[8] = (bytes[8] & 0x3F) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
+        '${hex.substring(20)}';
+  }
+
+  String _errorMessage(Object error) {
+    if (error is DioException) {
+      final response = error.response?.data;
+      if (response is Map && response['message'] is String) {
+        return response['message'] as String;
+      }
+      if (error.response?.statusCode != null) {
+        return 'Error HTTP ${error.response!.statusCode}. Intenta de nuevo.';
+      }
+      if (error.type == DioExceptionType.connectionError) {
+        return 'No se pudo conectar con el servidor. Puedes reintentar.';
+      }
+    }
+    return 'No se pudo crear el pedido: $error';
+  }
+
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) return;
+    if (_destino == null) {
+      setState(() => _error = 'Selecciona el destino en el mapa.');
+      return;
+    }
+
+    final request = PedidoCreateRequest(
+      pesoKg: double.parse(_peso.text.trim()),
+      largoCm: double.parse(_largo.text.trim()),
+      anchoCm: double.parse(_ancho.text.trim()),
+      altoCm: double.parse(_alto.text.trim()),
+      valorDeclaradoMxn: double.parse(_valorDeclarado.text.trim()),
+      horaSalida: DateTime.now().hour,
+      fragil: _fragil,
+      refrigerado: _refrigerado,
+      prioridad: _prioridad,
+      zonaDestino: _zonaDestino,
+      trafico: _trafico,
+      destinoLat: _destino!.latitude,
+      destinoLng: _destino!.longitude,
+    );
+    final payload = jsonEncode(request.toJson());
+    if (payload != _lastPayload || _idempotencyKey == null) {
+      _lastPayload = payload;
+      _idempotencyKey = _generateIdempotencyKey();
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await widget.onSubmit(request, _idempotencyKey!);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorMessage(error));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Widget _numberField({
+    required String label,
+    required TextEditingController controller,
+    required double maximum,
+    bool allowZero = false,
+  }) {
+    return TextFormField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      validator: (value) => _validateNumber(
+        value,
+        label: label,
+        minimum: 0,
+        maximum: maximum,
+        allowZero: allowZero,
+      ),
+    );
+  }
+
+  Widget _dropdownField({
+    required String label,
+    required String value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: Colors.white,
+      ),
+      items: options
+          .map(
+            (option) => DropdownMenuItem(
+              value: option,
+              child: Text(_optionLabel(option)),
+            ),
+          )
+          .toList(),
+      onChanged: _submitting ? null : onChanged,
+    );
+  }
+
+  String _optionLabel(String value) {
+    switch (value) {
+      case 'mismo_dia':
+        return 'Mismo día';
+      case 'centro':
+        return 'Centro';
+      case 'residencial':
+        return 'Residencial';
+      case 'periferia':
+        return 'Periferia';
+      case 'rural':
+        return 'Rural';
+      case 'bajo':
+        return 'Bajo';
+      case 'medio':
+        return 'Medio';
+      case 'alto':
+        return 'Alto';
+      case 'normal':
+        return 'Normal';
+      case 'express':
+        return 'Express';
+      default:
+        return value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final screenSize = MediaQuery.sizeOf(context);
+    return PopScope(
+      canPop: !_submitting,
+      child: Dialog(
+        backgroundColor: AdminLayout.canvas,
+        insetPadding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: math.min(screenSize.width - 32, 760),
+          height: math.min(screenSize.height - 32, 820),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Nuevo pedido',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: const Color(0xFF171D3C),
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final fieldWidth = constraints.maxWidth < 560
+                          ? constraints.maxWidth
+                          : (constraints.maxWidth - 16) / 2;
+                      return ListView(
+                        padding: const EdgeInsets.all(24),
+                        children: [
+                          const Text(
+                            'Datos del paquete',
+                            style: TextStyle(
+                              color: Color(0xFF20284A),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 4,
+                            children: [
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _numberField(
+                                  label: 'Peso (kg), máximo 1000',
+                                  controller: _peso,
+                                  maximum: 1000,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _numberField(
+                                  label: 'Largo (cm), máximo 500',
+                                  controller: _largo,
+                                  maximum: 500,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _numberField(
+                                  label: 'Ancho (cm), máximo 500',
+                                  controller: _ancho,
+                                  maximum: 500,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _numberField(
+                                  label: 'Alto (cm), máximo 500',
+                                  controller: _alto,
+                                  maximum: 500,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _numberField(
+                                  label: 'Valor declarado (MXN)',
+                                  controller: _valorDeclarado,
+                                  maximum: 10000000,
+                                  allowZero: true,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Hora de salida: se usará la hora local del sistema '
+                            'al crear el pedido (${DateTime.now().hour.toString().padLeft(2, '0')}:00).',
+                            style: const TextStyle(
+                              color: Color(0xFF687494),
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 0,
+                            children: [
+                              SizedBox(
+                                width: fieldWidth,
+                                child: CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Frágil'),
+                                  value: _fragil,
+                                  onChanged: _submitting
+                                      ? null
+                                      : (value) => setState(
+                                          () => _fragil = value ?? false,
+                                        ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  title: const Text('Refrigerado'),
+                                  value: _refrigerado,
+                                  onChanged: _submitting
+                                      ? null
+                                      : (value) => setState(
+                                          () => _refrigerado = value ?? false,
+                                        ),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 16,
+                            runSpacing: 12,
+                            children: [
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _dropdownField(
+                                  label: 'Prioridad',
+                                  value: _prioridad,
+                                  options: _prioridades,
+                                  onChanged: (value) => setState(
+                                    () => _prioridad = value ?? 'normal',
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _dropdownField(
+                                  label: 'Zona destino',
+                                  value: _zonaDestino,
+                                  options: _zonas,
+                                  onChanged: (value) => setState(
+                                    () => _zonaDestino = value ?? 'centro',
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: fieldWidth,
+                                child: _dropdownField(
+                                  label: 'Tráfico',
+                                  value: _trafico,
+                                  options: _traficos,
+                                  onChanged: (value) => setState(
+                                    () => _trafico = value ?? 'medio',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                          const Text(
+                            'Selecciona el destino en el mapa',
+                            style: TextStyle(
+                              color: Color(0xFF20284A),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Haz clic en el mapa para colocar el marcador; '
+                            'puedes arrastrarlo para ajustar la ubicación.',
+                            style: TextStyle(
+                              color: Color(0xFF687494),
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox(
+                              height: 280,
+                              child: LeafletDestinationPicker(
+                                initialCenter: _mapCenter,
+                                onSelected: (destination) {
+                                  setState(() {
+                                    _destino = destination;
+                                    _error = null;
+                                  });
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            _destino == null
+                                ? 'Destino aún no seleccionado'
+                                : 'Destino: ${_destino!.latitude.toStringAsFixed(6)}, '
+                                      '${_destino!.longitude.toStringAsFixed(6)}',
+                            style: TextStyle(
+                              color: _destino == null
+                                  ? const Color(0xFF687494)
+                                  : const Color(0xFF087A50),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFE3DF),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: Color(0xFFC63827),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
+                      child: const Text('Cancelar'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: _submitting ? null : _submit,
+                      icon: _submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.add),
+                      label: Text(
+                        _submitting ? 'Creando pedido...' : 'Crear pedido',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import '../models/pedido.dart';
+import '../models/pedido_create_request.dart';
 import '../models/pedido_detalle.dart';
 import '../repository/pedido_repository.dart';
 
@@ -15,7 +16,10 @@ class PedidoService {
   Future<PedidoDetalle> obtenerDetalle(String folio) =>
       _repository.getDetalle(folio);
 
-  Future<Pedido> crear(Pedido pedido) => _repository.create(pedido); //Funciona
+  Future<void> crear(
+    PedidoCreateRequest request, {
+    required String idempotencyKey,
+  }) => _repository.create(request, idempotencyKey: idempotencyKey);
 
   Future<Pedido> actualizar(String key, Pedido pedido) => //Funciona
       _repository.update(key, pedido);

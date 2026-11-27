@@ -24,3 +24,20 @@ class LeafletMap extends StatelessWidget {
     route: route,
   );
 }
+
+class LeafletDestinationPicker extends StatelessWidget {
+  const LeafletDestinationPicker({
+    required this.initialCenter,
+    required this.onSelected,
+    super.key,
+  });
+
+  final CoordenadaPedido initialCenter;
+  final ValueChanged<CoordenadaPedido> onSelected;
+
+  @override
+  Widget build(BuildContext context) => platform_map.buildDestinationPicker(
+    initialCenter: initialCenter,
+    onSelected: onSelected,
+  );
+}
