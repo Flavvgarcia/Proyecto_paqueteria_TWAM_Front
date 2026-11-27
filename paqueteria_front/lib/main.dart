@@ -11,7 +11,7 @@ class PaqueteriaApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Logística TWAM',
+      title: 'Llevo',
       routerConfig: appRouter, // Usar la configuración del router
       debugShowCheckedModeBanner: false,
       theme: ThemeData(

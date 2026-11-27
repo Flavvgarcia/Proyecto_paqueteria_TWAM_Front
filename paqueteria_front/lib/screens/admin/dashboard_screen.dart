@@ -1,32 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../widgets/admin_layout.dart';
+
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard'),
-        actions: [
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            onPressed: () => context.go('/login'),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
+    return AdminLayout(
+      currentRoute: '/dashboard',
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Resumen de operaciones',
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: const Color(0xFF171D3C),
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 8),
+            const Text(
+              'Bienvenido al panel de administración.',
+              style: TextStyle(color: Color(0xFF687494)),
+            ),
+            const SizedBox(height: 28),
             const Wrap(
               spacing: 16,
               runSpacing: 16,
@@ -72,6 +73,12 @@ class _SummaryCard extends StatelessWidget {
     return SizedBox(
       width: 220,
       child: Card(
+        color: Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFFE1E6F2)),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
