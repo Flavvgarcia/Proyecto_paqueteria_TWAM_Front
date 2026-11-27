@@ -126,10 +126,11 @@ class _AdminSidebar extends StatelessWidget {
             onTap: () => onNavigate('/envios'),
           ),
           const SizedBox(height: 8),
-          const _SidebarItem(
+          _SidebarItem(
             icon: Icons.local_shipping_outlined,
             label: 'Flota (Vehículos)',
-            enabled: false,
+            selected: currentRoute == '/flota',
+            onTap: () => onNavigate('/flota'),
           ),
           const SizedBox(height: 8),
           const _SidebarItem(
