@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/api_client.dart';
 import '../models/pedido.dart';
+import '../models/pedido_detalle.dart';
 
 class PedidoRepository {
   PedidoRepository({Dio? client}) : _client = client ?? ApiClient.dio;
@@ -30,6 +31,17 @@ class PedidoRepository {
       throw const FormatException('El servidor no devolvio un pedido valido.');
     }
     return Pedido.fromJson(Map<String, dynamic>.from(data));
+  }
+
+  Future<PedidoDetalle> getDetalle(String folio) async {
+    final response = await _client.get('$_path/${Uri.encodeComponent(folio)}');
+    final data = _unwrapResponse(response.data);
+    if (data is! Map) {
+      throw const FormatException(
+        'El servidor no devolvio un detalle de pedido valido.',
+      );
+    }
+    return PedidoDetalle.fromJson(Map<String, dynamic>.from(data));
   }
 
   Future<Pedido> create(Pedido pedido) async {
