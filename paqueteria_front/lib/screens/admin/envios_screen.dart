@@ -633,6 +633,24 @@ class _MessagePanel extends StatelessWidget {
   }
 }
 
+class _FormFieldLabel extends StatelessWidget {
+  const _FormFieldLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(
+        color: Color(0xFF20284A),
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+}
+
 class _PedidoCreateDialog extends StatefulWidget {
   const _PedidoCreateDialog({required this.onSubmit});
 
@@ -777,21 +795,25 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
     required double maximum,
     bool allowZero = false,
   }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: Colors.white,
-      ),
-      validator: (value) => _validateNumber(
-        value,
-        label: label,
-        minimum: 0,
-        maximum: maximum,
-        allowZero: allowZero,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FormFieldLabel(label),
+        const SizedBox(height: 6),
+        TextFormField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: const TextStyle(color: Color(0xFF20284A), fontSize: 14),
+          decoration: _formInputDecoration(),
+          validator: (value) => _validateNumber(
+            value,
+            label: label,
+            minimum: 0,
+            maximum: maximum,
+            allowZero: allowZero,
+          ),
+        ),
+      ],
     );
   }
 
@@ -801,22 +823,86 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
     required List<String> options,
     required ValueChanged<String?> onChanged,
   }) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: Colors.white,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _FormFieldLabel(label),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          decoration: _formInputDecoration(),
+          style: const TextStyle(color: Color(0xFF20284A), fontSize: 14),
+          icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF20284A)),
+          items: options
+              .map(
+                (option) => DropdownMenuItem(
+                  value: option,
+                  child: Text(_optionLabel(option)),
+                ),
+              )
+              .toList(),
+          onChanged: _submitting ? null : onChanged,
+        ),
+      ],
+    );
+  }
+
+  InputDecoration _formInputDecoration() {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: const BorderSide(color: Color(0xFFDCE3F2)),
+    );
+    return InputDecoration(
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      constraints: const BoxConstraints(minHeight: 48),
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
+        borderSide: const BorderSide(color: AdminLayout.blue, width: 1.5),
       ),
-      items: options
-          .map(
-            (option) => DropdownMenuItem(
-              value: option,
-              child: Text(_optionLabel(option)),
+      errorBorder: border.copyWith(
+        borderSide: const BorderSide(color: Color(0xFFC63827)),
+      ),
+      focusedErrorBorder: border.copyWith(
+        borderSide: const BorderSide(color: Color(0xFFC63827), width: 1.5),
+      ),
+    );
+  }
+
+  Widget _flagCheckbox(String label, bool value, ValueChanged<bool> onChanged) {
+    return InkWell(
+      onTap: _submitting ? null : () => onChanged(!value),
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.only(right: 20, top: 2, bottom: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Checkbox(
+              value: value,
+              onChanged: _submitting
+                  ? null
+                  : (checked) => onChanged(checked ?? false),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              side: const BorderSide(color: Color(0xFF303030), width: 1.5),
+              activeColor: AdminLayout.blue,
             ),
-          )
-          .toList(),
-      onChanged: _submitting ? null : onChanged,
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF20284A),
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -853,95 +939,65 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
     return PopScope(
       canPop: !_submitting,
       child: Dialog(
-        backgroundColor: AdminLayout.canvas,
+        backgroundColor: Colors.white,
         insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: SizedBox(
           width: math.min(screenSize.width - 32, 760),
-          height: math.min(screenSize.height - 32, 820),
+          height: math.min(screenSize.height - 32, 900),
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Nuevo pedido',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: const Color(0xFF171D3C),
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                padding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Nuevo pedido',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: const Color(0xFF171D3C),
+                      fontWeight: FontWeight.w800,
                     ),
-                    IconButton(
-                      tooltip: 'Cerrar',
-                      onPressed: _submitting
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-              const Divider(height: 1),
               Expanded(
                 child: Form(
                   key: _formKey,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final fieldWidth = constraints.maxWidth < 560
-                          ? constraints.maxWidth
-                          : (constraints.maxWidth - 16) / 2;
+                      final formWidth = constraints.maxWidth - 48;
+                      final pairWidth = formWidth < 480
+                          ? formWidth
+                          : (formWidth - 16) / 2;
+                      final tripleWidth = formWidth < 480
+                          ? (formWidth - 12) / 2
+                          : (formWidth - 32) / 3;
                       return ListView(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
                         children: [
                           const Text(
                             'Datos del paquete',
                             style: TextStyle(
                               color: Color(0xFF20284A),
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontSize: 15,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 16,
-                            runSpacing: 4,
+                            runSpacing: 12,
                             children: [
                               SizedBox(
-                                width: fieldWidth,
+                                width: pairWidth,
                                 child: _numberField(
-                                  label: 'Peso (kg), máximo 1000',
+                                  label: 'Peso (kg)',
                                   controller: _peso,
                                   maximum: 1000,
                                 ),
                               ),
                               SizedBox(
-                                width: fieldWidth,
-                                child: _numberField(
-                                  label: 'Largo (cm), máximo 500',
-                                  controller: _largo,
-                                  maximum: 500,
-                                ),
-                              ),
-                              SizedBox(
-                                width: fieldWidth,
-                                child: _numberField(
-                                  label: 'Ancho (cm), máximo 500',
-                                  controller: _ancho,
-                                  maximum: 500,
-                                ),
-                              ),
-                              SizedBox(
-                                width: fieldWidth,
-                                child: _numberField(
-                                  label: 'Alto (cm), máximo 500',
-                                  controller: _alto,
-                                  maximum: 500,
-                                ),
-                              ),
-                              SizedBox(
-                                width: fieldWidth,
+                                width: pairWidth,
                                 child: _numberField(
                                   label: 'Valor declarado (MXN)',
                                   controller: _valorDeclarado,
@@ -951,59 +1007,69 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Hora de salida: se usará la hora local del sistema '
-                            'al crear el pedido (${DateTime.now().hour.toString().padLeft(2, '0')}:00).',
-                            style: const TextStyle(
-                              color: Color(0xFF687494),
-                              fontSize: 12,
-                            ),
-                          ),
                           const SizedBox(height: 12),
                           Wrap(
-                            spacing: 16,
-                            runSpacing: 0,
+                            spacing: 14,
+                            runSpacing: 12,
                             children: [
                               SizedBox(
-                                width: fieldWidth,
-                                child: CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: const Text('Frágil'),
-                                  value: _fragil,
-                                  onChanged: _submitting
-                                      ? null
-                                      : (value) => setState(
-                                          () => _fragil = value ?? false,
-                                        ),
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
+                                width: tripleWidth,
+                                child: _numberField(
+                                  label: 'Largo (cm)',
+                                  controller: _largo,
+                                  maximum: 500,
                                 ),
                               ),
                               SizedBox(
-                                width: fieldWidth,
-                                child: CheckboxListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: const Text('Refrigerado'),
-                                  value: _refrigerado,
-                                  onChanged: _submitting
-                                      ? null
-                                      : (value) => setState(
-                                          () => _refrigerado = value ?? false,
-                                        ),
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
+                                width: tripleWidth,
+                                child: _numberField(
+                                  label: 'Ancho (cm)',
+                                  controller: _ancho,
+                                  maximum: 500,
+                                ),
+                              ),
+                              SizedBox(
+                                width: tripleWidth,
+                                child: _numberField(
+                                  label: 'Alto (cm)',
+                                  controller: _alto,
+                                  maximum: 500,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Hora de salida: se usará la hora local del sistema al crear el pedido.',
+                            style: const TextStyle(
+                              color: Color(0xFF20284A),
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           Wrap(
-                            spacing: 16,
-                            runSpacing: 12,
+                            spacing: 18,
+                            runSpacing: 4,
+                            children: [
+                              _flagCheckbox(
+                                'Frágil',
+                                _fragil,
+                                (value) => setState(() => _fragil = value),
+                              ),
+                              _flagCheckbox(
+                                'Refrigerado',
+                                _refrigerado,
+                                (value) => setState(() => _refrigerado = value),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 10,
                             children: [
                               SizedBox(
-                                width: fieldWidth,
+                                width: tripleWidth,
                                 child: _dropdownField(
                                   label: 'Prioridad',
                                   value: _prioridad,
@@ -1014,7 +1080,7 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                                 ),
                               ),
                               SizedBox(
-                                width: fieldWidth,
+                                width: tripleWidth,
                                 child: _dropdownField(
                                   label: 'Zona destino',
                                   value: _zonaDestino,
@@ -1025,7 +1091,7 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                                 ),
                               ),
                               SizedBox(
-                                width: fieldWidth,
+                                width: tripleWidth,
                                 child: _dropdownField(
                                   label: 'Tráfico',
                                   value: _trafico,
@@ -1043,23 +1109,23 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                             style: TextStyle(
                               color: Color(0xFF20284A),
                               fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontSize: 15,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           const Text(
                             'Haz clic en el mapa para colocar el marcador; '
                             'puedes arrastrarlo para ajustar la ubicación.',
                             style: TextStyle(
-                              color: Color(0xFF687494),
-                              fontSize: 12,
+                              color: Color(0xFF20284A),
+                              fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(2),
                             child: SizedBox(
-                              height: 280,
+                              height: 292,
                               child: LeafletDestinationPicker(
                                 initialCenter: _mapCenter,
                                 onSelected: (destination) {
@@ -1108,9 +1174,8 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                   ),
                 ),
               ),
-              const Divider(height: 1),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 12, 24, 16),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -1118,9 +1183,20 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                       onPressed: _submitting
                           ? null
                           : () => Navigator.of(context).pop(),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF20284A),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 15,
+                        ),
+                        side: const BorderSide(color: Color(0xFFDCE3F2)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                       child: const Text('Cancelar'),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 12),
                     FilledButton.icon(
                       onPressed: _submitting ? null : _submit,
                       icon: _submitting
@@ -1132,6 +1208,22 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                           : const Icon(Icons.add),
                       label: Text(
                         _submitting ? 'Creando pedido...' : 'Crear pedido',
+                      ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AdminLayout.blue,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 15,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
