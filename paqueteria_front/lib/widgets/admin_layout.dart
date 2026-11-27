@@ -138,6 +138,7 @@ class _AdminSidebar extends StatelessWidget {
             label: 'Usuarios',
             enabled: false,
           ),
+          const SizedBox(height: 8),
           const Spacer(),
           const Row(
             children: [

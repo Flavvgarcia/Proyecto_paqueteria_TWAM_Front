@@ -232,9 +232,9 @@ class _FleetFilterChip extends StatelessWidget {
       labelStyle: TextStyle(
         color: selected ? Colors.white : const Color(0xFF20284A),
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-        fontSize: 13,
+        fontSize: 14,
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
     );
   }
 }

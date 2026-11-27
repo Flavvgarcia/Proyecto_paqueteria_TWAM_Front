@@ -80,6 +80,17 @@ class _EnviosScreenState extends State<EnviosScreen> {
     }).toList();
   }
 
+  int _countPedidosForStatus(String status) {
+    final query = _searchController.text.trim().toLowerCase();
+    return _pedidos.where((pedido) {
+      final matchesFolio =
+          query.isEmpty || pedido.folio.toLowerCase().contains(query);
+      final matchesStatus =
+          status == 'todos' || _normalizeStatus(pedido.estado) == status;
+      return matchesFolio && matchesStatus;
+    }).length;
+  }
+
   String _normalizeStatus(String status) =>
       status.trim().toLowerCase().replaceAll(' ', '_');
 
@@ -130,61 +141,6 @@ class _EnviosScreenState extends State<EnviosScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Pedido creado')));
-    }
-  }
-
-  Future<void> _editarPedido(Pedido pedido) async {
-    final result = await showDialog<Pedido>(
-      context: context,
-      builder: (_) => _PedidoDialog(pedido: pedido),
-    );
-    if (result == null) return;
-
-    try {
-      final key = pedido.id?.toString() ?? pedido.folio;
-      await _service.actualizar(key, result);
-      await _cargarPedidos();
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Pedido actualizado')));
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_errorMessage(error))));
-      }
-    }
-  }
-
-  Future<void> _eliminar(Pedido pedido) async {
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Eliminar pedido'),
-        content: Text('¿Eliminar el pedido ${pedido.folio}?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmar != true) return;
-
-    try {
-      final key = pedido.id?.toString() ?? pedido.folio;
-      await _service.eliminar(key);
-      await _cargarPedidos();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_errorMessage(error))));
-      }
     }
   }
 
@@ -289,8 +245,15 @@ class _EnviosScreenState extends State<EnviosScreen> {
                         onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           hintText: 'Buscar por folio',
-
-                          prefixIcon: const Icon(Icons.search),
+                          hintStyle: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                            color: Color(0xFFA0A7C2),
+                          ),
+                          prefixIcon: const Padding(
+                            padding: EdgeInsets.only(left: 12, right: 8),
+                            child: Icon(Icons.search),
+                          ),
                           suffixIcon: _searchController.text.isEmpty
                               ? null
                               : IconButton(
@@ -324,7 +287,9 @@ class _EnviosScreenState extends State<EnviosScreen> {
                     ..._statuses.map((status) {
                       final selected = _selectedStatus == status.$1;
                       return ChoiceChip(
-                        label: Text(status.$2),
+                        label: Text(
+                          '${status.$2} ${_countPedidosForStatus(status.$1)}',
+                        ),
                         selected: selected,
                         showCheckmark: false,
                         onSelected: (_) =>
@@ -388,8 +353,6 @@ class _EnviosScreenState extends State<EnviosScreen> {
                     vehicleLabel: _vehicleLabel,
                     statusLabel: _statusLabel,
                     onOpen: _abrirDetalles,
-                    onEdit: _editarPedido,
-                    onDelete: _eliminar,
                   ),
                 const SizedBox(height: 16),
                 Text(
@@ -415,8 +378,6 @@ class _PedidosTable extends StatelessWidget {
     required this.vehicleLabel,
     required this.statusLabel,
     required this.onOpen,
-    required this.onEdit,
-    required this.onDelete,
   });
 
   final List<Pedido> pedidos;
@@ -424,8 +385,6 @@ class _PedidosTable extends StatelessWidget {
   final String Function(String) vehicleLabel;
   final String Function(String) statusLabel;
   final ValueChanged<Pedido> onOpen;
-  final ValueChanged<Pedido> onEdit;
-  final ValueChanged<Pedido> onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -445,8 +404,6 @@ class _PedidosTable extends StatelessWidget {
                     vehicleLabel: vehicleLabel(pedidos[index].medio),
                     statusLabel: statusLabel(pedidos[index].estado),
                     onOpen: () => onOpen(pedidos[index]),
-                    onEdit: () => onEdit(pedidos[index]),
-                    onDelete: () => onDelete(pedidos[index]),
                   ),
                   if (index != pedidos.length - 1)
                     const Divider(height: 1, color: Color(0xFFE7EAF2)),
@@ -462,8 +419,6 @@ class _PedidosTable extends StatelessWidget {
                     vehicleLabel: vehicleLabel(pedidos[index].medio),
                     statusLabel: statusLabel(pedidos[index].estado),
                     onOpen: () => onOpen(pedidos[index]),
-                    onEdit: () => onEdit(pedidos[index]),
-                    onDelete: () => onDelete(pedidos[index]),
                   ),
                   if (index != pedidos.length - 1)
                     const Divider(height: 1, color: Color(0xFFE7EAF2)),
@@ -495,7 +450,6 @@ class _TableHeader extends StatelessWidget {
           Expanded(flex: 2, child: Text('Cliente', style: style)),
           Expanded(flex: 2, child: Text('Vehículo', style: style)),
           Expanded(flex: 2, child: Text('Estado', style: style)),
-          SizedBox(width: 200, child: Text('Acciones', style: style)),
         ],
       ),
     );
@@ -508,16 +462,12 @@ class _WidePedidoRow extends StatelessWidget {
     required this.vehicleLabel,
     required this.statusLabel,
     required this.onOpen,
-    required this.onEdit,
-    required this.onDelete,
   });
 
   final Pedido pedido;
   final String vehicleLabel;
   final String statusLabel;
   final VoidCallback onOpen;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -547,25 +497,6 @@ class _WidePedidoRow extends StatelessWidget {
                   child: _StatusBadge(label: statusLabel),
                 ),
               ),
-              SizedBox(
-                width: 200,
-                child: Row(
-                  children: [
-                    _ActionButton(
-                      label: 'Editar',
-                      icon: Icons.edit_outlined,
-                      onPressed: onEdit,
-                    ),
-                    const SizedBox(width: 6),
-                    _ActionButton(
-                      label: 'Eliminar',
-                      icon: Icons.delete_outline,
-                      destructive: true,
-                      onPressed: onDelete,
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
         ),
@@ -580,16 +511,12 @@ class _CompactPedidoRow extends StatelessWidget {
     required this.vehicleLabel,
     required this.statusLabel,
     required this.onOpen,
-    required this.onEdit,
-    required this.onDelete,
   });
 
   final Pedido pedido;
   final String vehicleLabel;
   final String statusLabel;
   final VoidCallback onOpen;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -618,53 +545,6 @@ class _CompactPedidoRow extends StatelessWidget {
             ],
           ),
         ),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Acciones',
-          onSelected: (value) {
-            if (value == 'edit') onEdit();
-            if (value == 'delete') onDelete();
-          },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'edit', child: Text('Editar')),
-            PopupMenuItem(value: 'delete', child: Text('Eliminar')),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.destructive = false,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onPressed;
-  final bool destructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = destructive ? const Color(0xFFCA321F) : AdminLayout.blue;
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(icon, size: 15),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: color,
-        side: BorderSide(
-          color: destructive
-              ? const Color(0xFFFFB8AB)
-              : const Color(0xFFDCE4FA),
-        ),
-        backgroundColor: destructive ? Colors.white : const Color(0xFFE9EDFF),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-        visualDensity: VisualDensity.compact,
       ),
     );
   }
@@ -1261,157 +1141,6 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PedidoDialog extends StatefulWidget {
-  const _PedidoDialog({this.pedido});
-
-  final Pedido? pedido;
-
-  @override
-  State<_PedidoDialog> createState() => _PedidoDialogState();
-}
-
-class _PedidoDialogState extends State<_PedidoDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _folio;
-  late final TextEditingController _medio;
-  late final TextEditingController _motivo;
-  late final TextEditingController _modelo;
-  late final TextEditingController _estado;
-  late final TextEditingController _paquete;
-  late bool _planB;
-
-  @override
-  void initState() {
-    super.initState();
-    _folio = TextEditingController(text: widget.pedido?.folio);
-    _medio = TextEditingController(text: widget.pedido?.medio);
-    _motivo = TextEditingController(text: widget.pedido?.motivo);
-    _modelo = TextEditingController(text: widget.pedido?.modelo);
-    _estado = TextEditingController(
-      text: widget.pedido?.estado ?? 'registrado',
-    );
-    _paquete = TextEditingController(
-      text: jsonEncode(widget.pedido?.paquete ?? <String, dynamic>{}),
-    );
-    _planB = widget.pedido?.planB ?? false;
-  }
-
-  @override
-  void dispose() {
-    _folio.dispose();
-    _medio.dispose();
-    _motivo.dispose();
-    _modelo.dispose();
-    _estado.dispose();
-    _paquete.dispose();
-    super.dispose();
-  }
-
-  void _guardar() {
-    if (!_formKey.currentState!.validate()) return;
-
-    Map<String, dynamic> paquete;
-    try {
-      final decoded = jsonDecode(_paquete.text);
-      if (decoded is! Map) throw const FormatException();
-      paquete = Map<String, dynamic>.from(decoded);
-    } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Paquete debe ser un objeto JSON válido')),
-      );
-      return;
-    }
-
-    Navigator.pop(
-      context,
-      Pedido(
-        folio: _folio.text.trim(),
-        medio: _medio.text.trim(),
-        motivo: _motivo.text.trim(),
-        modelo: _modelo.text.trim(),
-        planB: _planB,
-        estado: _estado.text.trim(),
-        paquete: paquete,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.pedido == null ? 'Nuevo pedido' : 'Editar pedido'),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Form(
-            key: _formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _folio,
-                  decoration: const InputDecoration(labelText: 'Folio'),
-                  maxLength: 12,
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Requerido'
-                      : null,
-                ),
-                TextFormField(
-                  controller: _medio,
-                  decoration: const InputDecoration(labelText: 'Medio'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Requerido'
-                      : null,
-                ),
-                TextFormField(
-                  controller: _motivo,
-                  decoration: const InputDecoration(labelText: 'Motivo'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Requerido'
-                      : null,
-                ),
-                TextFormField(
-                  controller: _modelo,
-                  decoration: const InputDecoration(labelText: 'Modelo'),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? 'Requerido'
-                      : null,
-                ),
-                TextFormField(
-                  controller: _estado,
-                  decoration: const InputDecoration(labelText: 'Estado'),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Plan B'),
-                  value: _planB,
-                  onChanged: (value) => setState(() => _planB = value),
-                ),
-                TextFormField(
-                  controller: _paquete,
-                  decoration: const InputDecoration(
-                    labelText: 'Paquete (JSON)',
-                    hintText: '{"peso": 2.5, "direccion": "Centro"}',
-                  ),
-                  minLines: 3,
-                  maxLines: 6,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(onPressed: _guardar, child: const Text('Guardar')),
-      ],
     );
   }
 }
