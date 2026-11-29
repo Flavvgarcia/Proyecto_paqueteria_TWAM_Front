@@ -132,13 +132,6 @@ class _AdminSidebar extends StatelessWidget {
             selected: currentRoute == '/flota',
             onTap: () => onNavigate('/flota'),
           ),
-          const SizedBox(height: 8),
-          const _SidebarItem(
-            icon: Icons.people_outline,
-            label: 'Usuarios',
-            enabled: false,
-          ),
-          const SizedBox(height: 8),
           const Spacer(),
           const Row(
             children: [

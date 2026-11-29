@@ -559,13 +559,13 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (background, foreground, icon) = switch (label) {
       'En camino' => (
-        const Color(0xFFDDF5EB),
-        const Color(0xFF087A50),
+        const Color(0xFFE3EDFF),
+        const Color(0xFF2857B2),
         Icons.circle,
       ),
       'Entregado' => (
-        const Color(0xFFE3EDFF),
-        const Color(0xFF2857B2),
+        const Color(0xFFDDF5EB),
+        const Color(0xFF087A50),
         Icons.check_circle,
       ),
       'Cancelado' => (
