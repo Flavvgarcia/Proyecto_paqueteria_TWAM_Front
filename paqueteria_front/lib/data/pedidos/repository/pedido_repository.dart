@@ -67,6 +67,13 @@ class PedidoRepository {
     return Pedido.fromJson(Map<String, dynamic>.from(data));
   }
 
+  Future<void> updateEstado(String folio, String estado) async {
+    await _client.patch(
+      '$_path/${Uri.encodeComponent(folio)}',
+      data: {'estado': estado},
+    );
+  }
+
   Future<void> delete(String key) async {
     await _client.delete('$_path/$key');
   } // Method Invalid: Eliminar un pedido por su clave

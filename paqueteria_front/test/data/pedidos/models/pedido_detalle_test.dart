@@ -9,6 +9,7 @@ void main() {
       'creado_en': '2026-11-26 13:29:13',
       'medio': 'moto',
       'motivo': 'árbol de decisión, confianza 96%',
+      'clima': 'lluvia',
       'vehiculo': 'MOTO-01',
       'historial': [
         {'estado': 'en_camino', 'fecha': '2026-11-26 15:22:39'},
@@ -31,6 +32,7 @@ void main() {
         'multiplicador': 1.6,
         'total': 193,
         'moneda': 'MXN',
+        'prioridad': 'mismo_dia',
       },
     });
 
@@ -39,6 +41,8 @@ void main() {
     expect(pedido.plan?.tieneRuta, isTrue);
     expect(pedido.plan?.trazo, hasLength(2));
     expect(pedido.tarifa?.total, 193);
+    expect(pedido.tarifa?.prioridad, 'mismo_dia');
+    expect(pedido.clima, 'lluvia');
   });
 
   test('route is unavailable when either endpoint is missing', () {

@@ -9,6 +9,7 @@ class PedidoDetalle {
     required this.historial,
     required this.plan,
     required this.tarifa,
+    this.clima = '',
   });
 
   final String folio;
@@ -20,6 +21,7 @@ class PedidoDetalle {
   final List<PedidoEvento> historial;
   final PlanPedido? plan;
   final TarifaPedido? tarifa;
+  final String clima;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -50,6 +52,7 @@ class PedidoDetalle {
       tarifa: rawTarifa is Map
           ? TarifaPedido.fromJson(Map<String, dynamic>.from(rawTarifa))
           : null,
+      clima: _stringValue(json['clima']),
     );
   }
 }
@@ -145,6 +148,7 @@ class TarifaPedido {
     required this.multiplicador,
     required this.total,
     required this.moneda,
+    this.prioridad,
   });
 
   final List<ConceptoTarifa> conceptos;
@@ -153,6 +157,7 @@ class TarifaPedido {
   final num? multiplicador;
   final num? total;
   final String moneda;
+  final String? prioridad;
 
   factory TarifaPedido.fromJson(Map<String, dynamic> json) {
     final rawConceptos = json['conceptos'];
@@ -171,6 +176,9 @@ class TarifaPedido {
       multiplicador: _numericValue(json['multiplicador']),
       total: _numericValue(json['total']),
       moneda: _stringValue(json['moneda']),
+      prioridad: json['prioridad'] is String
+          ? (json['prioridad'] as String).trim().toLowerCase()
+          : null,
     );
   }
 }

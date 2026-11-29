@@ -16,6 +16,9 @@ class PedidoService {
   Future<PedidoDetalle> obtenerDetalle(String folio) =>
       _repository.getDetalle(folio);
 
+  Future<void> actualizarEstado(String folio, String estado) =>
+      _repository.updateEstado(folio, estado);
+
   Future<void> crear(
     PedidoCreateRequest request, {
     required String idempotencyKey,

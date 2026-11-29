@@ -39,15 +39,16 @@ class Pedido {
       }
     } else {
       paquete = <String, dynamic>{};
-      for (final key in [
-        'plan',
-        'tarifa',
-        'historial',
-        'distancia_km',
-        'distancia_fuente',
-      ]) {
-        if (json.containsKey(key)) paquete[key] = json[key];
-      }
+    }
+
+    for (final key in [
+      'plan',
+      'tarifa',
+      'historial',
+      'distancia_km',
+      'distancia_fuente',
+    ]) {
+      if (json.containsKey(key)) paquete.putIfAbsent(key, () => json[key]);
     }
 
     return Pedido(
@@ -63,6 +64,18 @@ class Pedido {
       paquete: paquete,
       creadoEn: DateTime.tryParse(json['creado_en']?.toString() ?? ''),
     );
+  }
+
+  String? get prioridad {
+    final tarifa = paquete['tarifa'];
+    final value = tarifa is Map ? tarifa['prioridad'] : paquete['prioridad'];
+    return value is String ? value.trim().toLowerCase() : null;
+  }
+
+  double? get distanciaKm {
+    final value = paquete['distancia_km'];
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
   }
 
   Map<String, dynamic> toJson() {

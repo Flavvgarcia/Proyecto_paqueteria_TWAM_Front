@@ -120,20 +120,20 @@ class _BrandPanel extends StatelessWidget {
                 'Tus paquetes,\nsiempre a la vista',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 27,
+                  fontSize: 34,
                   height: 1.02,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              SizedBox(height: 12),
+              SizedBox(height: 16),
               SizedBox(
-                width: 290,
+                width: 360,
                 child: Text(
                   'Registra envíos, deja que llevemos el vehículo ideal\ny sigue cada entrega hasta la puerta.',
                   style: TextStyle(
                     color: Color(0xFFD5DEEC),
-                    fontSize: 11,
-                    height: 1.45,
+                    fontSize: 14,
+                    height: 1.5,
                   ),
                 ),
               ),
@@ -162,20 +162,21 @@ class _Logo extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 37,
-          height: 37,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+          clipBehavior: Clip.antiAlias,
+          child: Image.asset(
+            'assets/images/Logo_Llevo.png',
+            fit: BoxFit.contain,
           ),
-          child: const Icon(Icons.turn_left, color: _actionBlue, size: 27),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         const Text(
           'llevo',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 27,
+            fontSize: 31,
             fontWeight: FontWeight.w700,
             letterSpacing: -1,
           ),
@@ -256,7 +257,7 @@ class _FormPanel extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: const BoxConstraints(maxWidth: 430),
           child: Form(
             key: formKey,
             child: Column(
@@ -266,27 +267,27 @@ class _FormPanel extends StatelessWidget {
                   isRegistering: isRegistering,
                   onModeChanged: onModeChanged,
                 ),
-                const SizedBox(height: 27),
+                const SizedBox(height: 30),
                 Text(
                   isRegistering ? 'Crea tu cuenta' : 'Inicia sesión',
                   style: const TextStyle(
                     color: _textBlue,
-                    fontSize: 20,
+                    fontSize: 28,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   isRegistering
                       ? 'Registra tus envíos y rastrearlos en un solo lugar.'
                       : 'Entra con tu correo y te llevamos a tu panel según tu cuenta.',
                   style: const TextStyle(
                     color: _mutedText,
-                    fontSize: 10,
-                    height: 1.35,
+                    fontSize: 14,
+                    height: 1.45,
                   ),
                 ),
-                const SizedBox(height: 17),
+                const SizedBox(height: 22),
                 if (isRegistering) ...[
                   _Field(
                     label: 'Nombre completo',
@@ -295,7 +296,7 @@ class _FormPanel extends StatelessWidget {
                     validator: (value) =>
                         requiredValidator(value, 'Ingresa tu nombre'),
                   ),
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 18),
                   _Field(
                     label: 'Teléfono',
                     hint: '443 123 4567',
@@ -305,7 +306,7 @@ class _FormPanel extends StatelessWidget {
                     validator: (value) =>
                         requiredValidator(value, 'Ingresa tu teléfono'),
                   ),
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 18),
                 ],
                 _Field(
                   label: 'Correo electrónico',
@@ -315,7 +316,7 @@ class _FormPanel extends StatelessWidget {
                   validator: (value) =>
                       requiredValidator(value, 'Ingresa tu correo'),
                 ),
-                const SizedBox(height: 13),
+                const SizedBox(height: 18),
                 _Field(
                   label: 'Contraseña',
                   hint: isRegistering ? 'Crea una contraseña' : 'Tu contraseña',
@@ -331,42 +332,46 @@ class _FormPanel extends StatelessWidget {
                     '¿Olvidaste tu contraseña?',
                     style: TextStyle(
                       color: _textBlue,
-                      fontSize: 10,
+                      fontSize: 13,
                       decoration: TextDecoration.underline,
                     ),
                   ),
                 ],
                 if (isRegistering) ...[
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 16),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Checkbox(
                         value: acceptTerms,
                         onChanged: onAcceptTermsChanged,
-                        visualDensity: VisualDensity.compact,
+                        visualDensity: VisualDensity.standard,
                       ),
                       const Expanded(
                         child: Padding(
-                          padding: EdgeInsets.only(top: 9),
+                          padding: EdgeInsets.only(top: 10),
                           child: Text(
                             'Acepto los términos de servicio y el aviso de privacidad.',
-                            style: TextStyle(color: _textBlue, fontSize: 9),
+                            style: TextStyle(color: _textBlue, fontSize: 12),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 SizedBox(
-                  height: 41,
+                  height: 52,
                   child: FilledButton(
                     onPressed: onSubmit,
                     style: FilledButton.styleFrom(
                       backgroundColor: _actionBlue,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     child: Text(
@@ -374,6 +379,27 @@ class _FormPanel extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (!isRegistering) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 50,
+                    child: OutlinedButton(
+                      onPressed: () => context.go('/repartidor/login'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _actionBlue,
+                        side: const BorderSide(color: _actionBlue, width: 1.4),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      child: const Text('Soy repartidor'),
+                    ),
+                  ),
+                ],
                 if (!isRegistering) const _AccountRoles(),
                 if (isRegistering) const _RegistrationNote(),
               ],
@@ -397,7 +423,7 @@ class _ModeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 31,
+      height: 36,
       decoration: BoxDecoration(
         border: Border.all(color: const Color(0xFF9BAEB8)),
         borderRadius: BorderRadius.circular(6),
@@ -444,7 +470,7 @@ class _ModeButton extends StatelessWidget {
         foregroundColor: selected ? Colors.white : _textBlue,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
         padding: EdgeInsets.zero,
-        textStyle: const TextStyle(fontSize: 10),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
       child: Text(label),
     );
@@ -479,33 +505,37 @@ class _Field extends StatelessWidget {
           label,
           style: const TextStyle(
             color: _textBlue,
-            fontSize: 10,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 5),
-        SizedBox(
-          height: 31,
-          child: TextFormField(
-            controller: controller,
-            keyboardType: keyboardType,
-            obscureText: obscureText,
-            validator: validator,
-            style: const TextStyle(fontSize: 10, color: _textBlue),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: const TextStyle(color: _mutedText, fontSize: 10),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Color(0xFFE8ECEE)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(9),
-                borderSide: const BorderSide(color: Color(0xFFE8ECEE)),
-              ),
-              errorStyle: const TextStyle(fontSize: 9, height: .8),
+        const SizedBox(height: 7),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          obscureText: obscureText,
+          validator: validator,
+          style: const TextStyle(fontSize: 14, color: _textBlue),
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: const TextStyle(color: _mutedText, fontSize: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 15,
             ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: Color(0xFFDCE3F2)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: Color(0xFFDCE3F2)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(11),
+              borderSide: const BorderSide(color: _actionBlue, width: 1.5),
+            ),
+            errorStyle: const TextStyle(fontSize: 11),
           ),
         ),
         if (helper != null)
@@ -513,7 +543,7 @@ class _Field extends StatelessWidget {
             padding: const EdgeInsets.only(top: 3),
             child: Text(
               helper!,
-              style: const TextStyle(color: _mutedText, fontSize: 9),
+              style: const TextStyle(color: _mutedText, fontSize: 12),
             ),
           ),
       ],
@@ -527,16 +557,16 @@ class _AccountRoles extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.only(top: 45),
+      padding: EdgeInsets.only(top: 34),
       child: Column(
         children: [
           Divider(color: Color(0xFFF0F1F2)),
-          SizedBox(height: 10),
+          SizedBox(height: 14),
           Text(
             'Según tu cuenta, entrarás a:',
-            style: TextStyle(color: _mutedText, fontSize: 8),
+            style: TextStyle(color: _mutedText, fontSize: 11),
           ),
-          SizedBox(height: 10),
+          SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
@@ -564,12 +594,12 @@ class _Role extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Icon(icon, size: 18, color: _textBlue),
+        Icon(icon, size: 23, color: _textBlue),
         const SizedBox(height: 5),
         Text(
           label,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: _mutedText, fontSize: 8, height: 1.1),
+          style: const TextStyle(color: _mutedText, fontSize: 10, height: 1.2),
         ),
       ],
     );
@@ -582,15 +612,15 @@ class _RegistrationNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Padding(
-      padding: EdgeInsets.only(top: 45),
+      padding: EdgeInsets.only(top: 34),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Divider(color: Color(0xFFF0F1F2)),
-          SizedBox(height: 10),
+          SizedBox(height: 14),
           Text(
             'Aquí solo se crean cuentas de cliente. Las cuentas de\nrepartidor y de administrador las da de alta tu empresa.',
-            style: TextStyle(color: _textBlue, fontSize: 8, height: 1.25),
+            style: TextStyle(color: _textBlue, fontSize: 11, height: 1.4),
           ),
         ],
       ),
