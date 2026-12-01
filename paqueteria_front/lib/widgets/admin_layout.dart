@@ -185,16 +185,14 @@ class _SidebarItem extends StatelessWidget {
   const _SidebarItem({
     required this.icon,
     required this.label,
+    required this.onTap,
     this.selected = false,
-    this.enabled = true,
-    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
-  final bool enabled;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +201,7 @@ class _SidebarItem extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: enabled ? onTap : null,
+        onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           child: Row(
@@ -211,20 +209,14 @@ class _SidebarItem extends StatelessWidget {
               Icon(
                 icon,
                 size: 19,
-                color: !enabled
-                    ? const Color(0xFF74859F)
-                    : selected
-                    ? AdminLayout.blue
-                    : const Color(0xFFB7C4D8),
+                color: selected ? AdminLayout.blue : const Color(0xFFB7C4D8),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: !enabled
-                        ? const Color(0xFF74859F)
-                        : selected
+                    color: selected
                         ? AdminLayout.blue
                         : const Color(0xFFB7C4D8),
                     fontSize: 13,

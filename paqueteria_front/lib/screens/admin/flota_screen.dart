@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/flota/models/flota.dart';
 import '../../data/flota/service/flota_service.dart';
@@ -103,6 +104,7 @@ class _FlotaScreenState extends State<FlotaScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 760;
+          final compactTable = constraints.maxWidth < 1000;
           final flota = _flota;
           final vehiculos = flota == null
               ? const <Vehiculo>[]
@@ -186,7 +188,11 @@ class _FlotaScreenState extends State<FlotaScreen> {
                     message: 'No hay vehículos en este estado',
                   )
                 else
-                  _FleetTable(vehiculos: vehiculos, compact: compact),
+                  _FleetTable(
+                    vehiculos: vehiculos,
+                    capacidades: flota.capacidad,
+                    compact: compactTable,
+                  ),
                 if (!_loading && _error == null && flota != null) ...[
                   const SizedBox(height: 14),
                   Text(
@@ -240,9 +246,14 @@ class _FleetFilterChip extends StatelessWidget {
 }
 
 class _FleetTable extends StatelessWidget {
-  const _FleetTable({required this.vehiculos, required this.compact});
+  const _FleetTable({
+    required this.vehiculos,
+    required this.capacidades,
+    required this.compact,
+  });
 
   final List<Vehiculo> vehiculos;
+  final Map<String, CapacidadTipoVehiculo> capacidades;
   final bool compact;
 
   @override
@@ -258,7 +269,11 @@ class _FleetTable extends StatelessWidget {
           ? Column(
               children: [
                 for (var index = 0; index < vehiculos.length; index++) ...[
-                  _CompactVehicleRow(vehicle: vehiculos[index]),
+                  _CompactVehicleRow(
+                    vehicle: vehiculos[index],
+                    capacidad:
+                        capacidades[_normalizeType(vehiculos[index].tipo)],
+                  ),
                   if (index != vehiculos.length - 1)
                     const Divider(height: 1, color: Color(0xFFE7EAF2)),
                 ],
@@ -268,7 +283,11 @@ class _FleetTable extends StatelessWidget {
               children: [
                 const _FleetTableHeader(),
                 for (var index = 0; index < vehiculos.length; index++) ...[
-                  _FleetTableRow(vehicle: vehiculos[index]),
+                  _FleetTableRow(
+                    vehicle: vehiculos[index],
+                    capacidad:
+                        capacidades[_normalizeType(vehiculos[index].tipo)],
+                  ),
                   if (index != vehiculos.length - 1)
                     const Divider(height: 1, color: Color(0xFFE7EAF2)),
                 ],
@@ -298,7 +317,8 @@ class _FleetTableHeader extends StatelessWidget {
           Expanded(flex: 3, child: Text('Vehículo', style: style)),
           Expanded(flex: 2, child: Text('ID', style: style)),
           Expanded(flex: 2, child: Text('Capacidad', style: style)),
-          Expanded(flex: 2, child: Text('Alcance', style: style)),
+          Expanded(flex: 2, child: Text('Volumen', style: style)),
+          Expanded(flex: 2, child: Text('Pedidos', style: style)),
           Expanded(flex: 2, child: Text('Estado', style: style)),
         ],
       ),
@@ -307,52 +327,66 @@ class _FleetTableHeader extends StatelessWidget {
 }
 
 class _FleetTableRow extends StatelessWidget {
-  const _FleetTableRow({required this.vehicle});
+  const _FleetTableRow({required this.vehicle, required this.capacidad});
 
   final Vehiculo vehicle;
+  final CapacidadTipoVehiculo? capacidad;
 
   @override
   Widget build(BuildContext context) {
     const textStyle = TextStyle(color: Color(0xFF20284A), fontSize: 13);
     return Material(
       color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  _VehicleIcon(type: vehicle.tipo),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      _vehicleLabel(vehicle.tipo),
-                      style: textStyle.copyWith(fontWeight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis,
+      child: InkWell(
+        onTap: () => _showVehicleOrders(context, vehicle, capacidad),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Row(
+                  children: [
+                    _VehicleIcon(type: vehicle.tipo),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _vehicleLabel(vehicle.tipo),
+                        style: textStyle.copyWith(fontWeight: FontWeight.w700),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Expanded(flex: 2, child: Text(vehicle.clave, style: textStyle)),
-            Expanded(
-              flex: 2,
-              child: Text(_capacityLabel(vehicle.tipo), style: textStyle),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(_rangeLabel(vehicle.tipo), style: textStyle),
-            ),
-            Expanded(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _VehicleStatusBadge(status: vehicle.estado),
+              Expanded(flex: 2, child: Text(vehicle.clave, style: textStyle)),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  _capacityLabel(vehicle, capacidad),
+                  style: textStyle,
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                flex: 2,
+                child: Text(_volumeLabel(vehicle, capacidad), style: textStyle),
+              ),
+              Expanded(
+                flex: 2,
+                child: Text(
+                  _ordersCapacityLabel(vehicle, capacidad),
+                  style: textStyle,
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _VehicleStatusBadge(status: vehicle.estado),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -360,15 +394,17 @@ class _FleetTableRow extends StatelessWidget {
 }
 
 class _CompactVehicleRow extends StatelessWidget {
-  const _CompactVehicleRow({required this.vehicle});
+  const _CompactVehicleRow({required this.vehicle, required this.capacidad});
 
   final Vehiculo vehicle;
+  final CapacidadTipoVehiculo? capacidad;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: Colors.white,
       child: ListTile(
+        onTap: () => _showVehicleOrders(context, vehicle, capacidad),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: _VehicleIcon(type: vehicle.tipo),
         title: Text(
@@ -386,8 +422,9 @@ class _CompactVehicleRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(vehicle.clave),
-              Text(_capacityLabel(vehicle.tipo)),
-              Text(_rangeLabel(vehicle.tipo)),
+              Text(_capacityLabel(vehicle, capacidad)),
+              Text(_volumeLabel(vehicle, capacidad)),
+              Text(_ordersCapacityLabel(vehicle, capacidad)),
               _VehicleStatusBadge(status: vehicle.estado),
             ],
           ),
@@ -519,7 +556,7 @@ IconData _vehicleIcon(String type) {
     case 'camioneta':
       return Icons.local_shipping_outlined;
     case 'dron':
-      return Icons.air;
+      return Icons.flight;
     default:
       return Icons.directions_transit;
   }
@@ -540,27 +577,290 @@ String _vehicleLabel(String type) {
   }
 }
 
-String _capacityLabel(String type) {
-  final capacity = switch (type.trim().toLowerCase()) {
-    'bicicleta' => 8.0,
-    'moto' => 25.0,
-    'camioneta' => 1000.0,
-    'dron' => 2.5,
-    _ => null,
-  };
-  return capacity == null ? '—' : '${_formatNumber(capacity)} kg';
+String _normalizeType(String type) => type.trim().toLowerCase();
+
+String _capacityLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
+  final occupancy = vehicle.ocupacion;
+  final maxKg = occupancy != null && occupancy.maxKg > 0
+      ? occupancy.maxKg
+      : capacity?.kg;
+  if (maxKg == null) return '—';
+  return '${_formatNumber(occupancy?.kg ?? 0)}/${_formatNumber(maxKg)} kg';
 }
 
-String _rangeLabel(String type) {
-  final range = switch (type.trim().toLowerCase()) {
-    'bicicleta' => 7.0,
-    'moto' => 40.0,
-    'camioneta' => 1000.0,
-    'dron' => 15.0,
-    _ => null,
-  };
-  return range == null ? '—' : '${_formatNumber(range)} km';
+String _volumeLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
+  final occupancy = vehicle.ocupacion;
+  final maxLiters = occupancy != null && occupancy.maxLitros > 0
+      ? occupancy.maxLitros
+      : capacity?.litros;
+  if (maxLiters == null) return '—';
+  return '${_formatNumber(occupancy?.litros ?? 0)}/${_formatNumber(maxLiters)} LTS';
 }
 
-String _formatNumber(double number) =>
-    number == number.roundToDouble() ? number.toInt().toString() : '$number';
+String _ordersCapacityLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
+  final occupancy = vehicle.ocupacion;
+  final maxOrders = occupancy != null && occupancy.maxPedidos > 0
+      ? occupancy.maxPedidos
+      : capacity?.pedidos;
+  if (maxOrders == null) return '—';
+  return '${occupancy?.pedidos ?? vehicle.paradas.length}/$maxOrders pedidos';
+}
+
+String _formatNumber(num number) {
+  final value = number.toDouble();
+  return value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
+}
+
+Future<void> _showVehicleOrders(
+  BuildContext context,
+  Vehiculo vehicle,
+  CapacidadTipoVehiculo? capacity,
+) async {
+  await showDialog<void>(
+    context: context,
+    builder: (context) =>
+        _VehicleOrdersDialog(vehicle: vehicle, capacity: capacity),
+  );
+}
+
+class _VehicleOrdersDialog extends StatelessWidget {
+  const _VehicleOrdersDialog({required this.vehicle, required this.capacity});
+
+  final Vehiculo vehicle;
+  final CapacidadTipoVehiculo? capacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final occupancy = vehicle.ocupacion;
+    final maxOrders = occupancy != null && occupancy.maxPedidos > 0
+        ? occupancy.maxPedidos
+        : capacity?.pedidos;
+    final maxKg = occupancy != null && occupancy.maxKg > 0
+        ? occupancy.maxKg
+        : capacity?.kg;
+    final maxLiters = occupancy != null && occupancy.maxLitros > 0
+        ? occupancy.maxLitros
+        : capacity?.litros;
+    final actualOrders = occupancy?.pedidos ?? vehicle.paradas.length;
+    final actualKg =
+        occupancy?.kg ??
+        vehicle.paradas.fold<num>(0, (total, stop) => total + stop.kg);
+    final actualLiters =
+        occupancy?.litros ??
+        vehicle.paradas.fold<num>(0, (total, stop) => total + stop.litros);
+    final screenSize = MediaQuery.sizeOf(context);
+
+    return Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 720,
+          maxHeight: screenSize.height * .88,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                children: [
+                  Text(
+                    'Pedidos de ${vehicle.clave}',
+                    style: const TextStyle(
+                      color: Color(0xFF171D3C),
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    _vehicleLabel(vehicle.tipo),
+                    style: const TextStyle(
+                      color: Color(0xFF20284A),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                '${_formatNumber(actualOrders)} de ${maxOrders == null ? '—' : _formatNumber(maxOrders)} pedidos'
+                ' · ${_formatNumber(actualKg)} de ${maxKg == null ? '—' : _formatNumber(maxKg)} kg'
+                ' · ${_formatNumber(actualLiters)} de ${maxLiters == null ? '—' : _formatNumber(maxLiters)} L',
+                style: const TextStyle(color: Color(0xFF20284A), fontSize: 14),
+              ),
+              const SizedBox(height: 14),
+              const Divider(height: 1, color: Color(0xFFE1E6F2)),
+              const SizedBox(height: 16),
+              Flexible(
+                child: vehicle.paradas.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Text(
+                            'Este vehículo no tiene pedidos asignados.',
+                            style: TextStyle(color: Color(0xFF687494)),
+                          ),
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        child: Column(
+                          children: [
+                            for (
+                              var index = 0;
+                              index < vehicle.paradas.length;
+                              index++
+                            ) ...[
+                              _VehicleOrderCard(stop: vehicle.paradas[index]),
+                              if (index != vehicle.paradas.length - 1)
+                                const SizedBox(height: 10),
+                            ],
+                          ],
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF20284A),
+                    side: const BorderSide(color: Color(0xFFDCE1F2)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Cerrar',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VehicleOrderCard extends StatelessWidget {
+  const _VehicleOrderCard({required this.stop});
+
+  final ParadaVehiculo stop;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: const Color(0xFFE1E6F2)),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  stop.folio,
+                  style: const TextStyle(
+                    color: Color(0xFF171D3C),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () =>
+                    context.go('/envios/${Uri.encodeComponent(stop.folio)}'),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF171D3C),
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+                child: const Text('Ir al pedido'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 1,
+                child: _OrderValue(
+                  label: 'Peso (kg)',
+                  value: _formatNumber(stop.kg),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: _OrderValue(
+                  label: 'Minutos acumulados',
+                  value: stop.minAcumulado == null
+                      ? '—'
+                      : '${_formatNumber(stop.minAcumulado!)} min',
+                ),
+              ),
+              Expanded(
+                flex: 1,
+                child: _OrderValue(label: 'Orden', value: '${stop.orden}'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OrderValue extends StatelessWidget {
+  const _OrderValue({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF171D3C),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          value,
+          style: const TextStyle(color: Color(0xFF20284A), fontSize: 14),
+        ),
+      ],
+    );
+  }
+}

@@ -302,9 +302,9 @@ class _VehicleCard extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.local_shipping_outlined,
-                    color: Color(0xFF20284A),
+                  Icon(
+                    _vehicleIcon(detalle.medio),
+                    color: const Color(0xFF20284A),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -722,5 +722,20 @@ String _vehicleType(String type) {
       return 'Dron';
     default:
       return type.isEmpty ? 'Vehículo' : type;
+  }
+}
+
+IconData _vehicleIcon(String type) {
+  switch (type.trim().toLowerCase()) {
+    case 'moto':
+      return Icons.two_wheeler;
+    case 'bicicleta':
+      return Icons.pedal_bike;
+    case 'camioneta':
+      return Icons.local_shipping_outlined;
+    case 'dron':
+      return Icons.flight;
+    default:
+      return Icons.local_shipping_outlined;
   }
 }
