@@ -7,9 +7,8 @@ import '../screens/admin/dashboard_screen.dart';
 import '../screens/admin/envios_screen.dart';
 import '../screens/admin/flota_screen.dart';
 import '../screens/admin/pedido_detalle_screen.dart';
-import '../screens/repartidor/flota_repartidor_screen.dart';
-import '../screens/repartidor/pedido_detalle_repartidor_screen.dart';
 import '../screens/repartidor/pedidos_screen.dart';
+import '../screens/repartidor/ruta_repartidor_screen.dart';
 
 // Creamos una instancia global de GoRouter
 final GoRouter appRouter = GoRouter(
@@ -17,9 +16,8 @@ final GoRouter appRouter = GoRouter(
   redirect: (context, state) {
     final path = state.uri.path;
     final isCourierLogin = path == '/repartidor/login';
-    final isCourierArea = path == '/repartidor/pedidos' ||
-        path == '/repartidor/flota' ||
-        path.startsWith('/repartidor/pedidos/');
+    final isCourierArea =
+        path == '/repartidor/pedidos' || path.startsWith('/repartidor/ruta/');
     if (isCourierArea && !OperadorSession.isAuthenticated) {
       return '/repartidor/login';
     }
@@ -39,13 +37,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const RepartidorPedidosScreen(),
     ),
     GoRoute(
-      path: '/repartidor/flota',
-      builder: (context, state) => const FlotaRepartidorScreen(),
-    ),
-    GoRoute(
-      path: '/repartidor/pedidos/:folio',
-      builder: (context, state) => PedidoDetalleRepartidorScreen(
-        folio: state.pathParameters['folio']!,
+      path: '/repartidor/ruta/:vehiculoId',
+      builder: (context, state) => RutaRepartidorScreen(
+        vehiculoId: state.pathParameters['vehiculoId']!,
+        initialMotor: state.uri.queryParameters['motor'] ?? 'dijkstra',
       ),
     ),
     GoRoute(

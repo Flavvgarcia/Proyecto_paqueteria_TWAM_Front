@@ -10,18 +10,24 @@ class LeafletMap extends StatelessWidget {
     required this.origin,
     required this.destination,
     required this.route,
+    this.originLabel = 'Origen',
+    this.originColor = '#EF4444',
     super.key,
   });
 
   final CoordenadaPedido origin;
   final CoordenadaPedido destination;
   final List<CoordenadaPedido> route;
+  final String originLabel;
+  final String originColor;
 
   @override
   Widget build(BuildContext context) => platform_map.buildLeafletMap(
     origin: origin,
     destination: destination,
     route: route,
+    originLabel: originLabel,
+    originColor: originColor,
   );
 }
 

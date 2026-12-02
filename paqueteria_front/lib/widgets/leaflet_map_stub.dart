@@ -6,6 +6,8 @@ Widget buildLeafletMap({
   required CoordenadaPedido origin,
   required CoordenadaPedido destination,
   required List<CoordenadaPedido> route,
+  required String originLabel,
+  required String originColor,
 }) {
   return const ColoredBox(
     color: Color(0xFFE9EDF5),

@@ -13,11 +13,15 @@ Widget buildLeafletMap({
   required CoordenadaPedido origin,
   required CoordenadaPedido destination,
   required List<CoordenadaPedido> route,
+  required String originLabel,
+  required String originColor,
 }) {
   return _LeafletMapView(
     origin: origin,
     destination: destination,
     route: route,
+    originLabel: originLabel,
+    originColor: originColor,
   );
 }
 
@@ -36,11 +40,15 @@ class _LeafletMapView extends StatefulWidget {
     required this.origin,
     required this.destination,
     required this.route,
+    required this.originLabel,
+    required this.originColor,
   });
 
   final CoordenadaPedido origin;
   final CoordenadaPedido destination;
   final List<CoordenadaPedido> route;
+  final String originLabel;
+  final String originColor;
 
   @override
   State<_LeafletMapView> createState() => _LeafletMapViewState();
@@ -48,12 +56,13 @@ class _LeafletMapView extends StatefulWidget {
 
 class _LeafletMapViewState extends State<_LeafletMapView> {
   late final String _viewType;
+  late final web.HTMLIFrameElement _frame;
 
   @override
   void initState() {
     super.initState();
     _viewType = 'leaflet-map-${_nextMapId++}';
-    final frame = web.HTMLIFrameElement()
+    _frame = web.HTMLIFrameElement()
       ..srcdoc = _leafletDocument().toJS
       ..style.border = '0'
       ..style.display = 'block'
@@ -61,8 +70,20 @@ class _LeafletMapViewState extends State<_LeafletMapView> {
       ..style.width = '100%';
     ui_web.platformViewRegistry.registerViewFactory(
       _viewType,
-      (int viewId) => frame,
+      (int viewId) => _frame,
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant _LeafletMapView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.origin != widget.origin ||
+        oldWidget.destination != widget.destination ||
+        oldWidget.route != widget.route ||
+        oldWidget.originLabel != widget.originLabel ||
+        oldWidget.originColor != widget.originColor) {
+      _frame.srcdoc = _leafletDocument().toJS;
+    }
   }
 
   String _leafletDocument() {
@@ -77,6 +98,8 @@ class _LeafletMapViewState extends State<_LeafletMapView> {
     final route = jsonEncode(
       widget.route.map((point) => [point.latitude, point.longitude]).toList(),
     );
+    final originLabel = jsonEncode(widget.originLabel);
+    final originColor = jsonEncode(widget.originColor);
 
     return '''
 <!DOCTYPE html>
@@ -95,6 +118,8 @@ class _LeafletMapViewState extends State<_LeafletMapView> {
     const origin = $origin;
     const destination = $destination;
     const route = $route;
+    const originLabel = $originLabel;
+    const originColor = $originColor;
     const map = L.map('map', { scrollWheelZoom: false });
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -105,8 +130,8 @@ class _LeafletMapViewState extends State<_LeafletMapView> {
       L.polyline(routePoints, { color: '#2857B2', weight: 4, opacity: 0.8 }).addTo(map);
     }
     L.circleMarker(origin, {
-      radius: 8, color: '#B42318', fillColor: '#EF4444', fillOpacity: 1
-    }).bindPopup('Origen').addTo(map);
+      radius: 8, color: originColor, fillColor: originColor, fillOpacity: 1
+    }).bindPopup(originLabel).addTo(map);
     L.circleMarker(destination, {
       radius: 8, color: '#087A50', fillColor: '#22C55E', fillOpacity: 1
     }).bindPopup('Destino').addTo(map);
