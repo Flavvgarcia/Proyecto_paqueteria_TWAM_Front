@@ -456,7 +456,13 @@ class _RouteContent extends StatelessWidget {
     final mapOrigin = route.posicion?.coordenada;
     final mapDestination = current?.coordenada;
 
-    final currentCard = _CurrentOrderCard(route: route, current: current);
+    final isBusy = loading || updatingState;
+    final currentCard = _CurrentOrderCard(
+      route: route,
+      current: current,
+      busy: isBusy,
+      onChangeState: onChangeState,
+    );
     final mapCard = _RouteMapCard(
       origin: mapOrigin,
       destination: mapDestination,
@@ -509,22 +515,31 @@ class _RouteContent extends StatelessWidget {
             ],
           ),
         ],
-        const SizedBox(height: 18),
-        _RouteActionBar(
-          current: current,
-          busy: loading || updatingState,
-          onChangeState: onChangeState,
-        ),
+        if (current?.estado == 'en_camino') ...[
+          const SizedBox(height: 18),
+          _RouteActionBar(
+            current: current,
+            busy: isBusy,
+            onChangeState: onChangeState,
+          ),
+        ],
       ],
     );
   }
 }
 
 class _CurrentOrderCard extends StatelessWidget {
-  const _CurrentOrderCard({required this.route, required this.current});
+  const _CurrentOrderCard({
+    required this.route,
+    required this.current,
+    required this.busy,
+    required this.onChangeState,
+  });
 
   final RepartidorRuta route;
   final ParadaRuta? current;
+  final bool busy;
+  final ValueChanged<String> onChangeState;
 
   @override
   Widget build(BuildContext context) {
@@ -559,7 +574,7 @@ class _CurrentOrderCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              _OrderStateBadge(state: stop.estado),
+              _PriorityBadge(priority: stop.prioridad),
             ],
           ),
           const SizedBox(height: 14),
@@ -567,10 +582,6 @@ class _CurrentOrderCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _InfoPill(
-                icon: Icons.flag_outlined,
-                text: _priorityLabel(stop.prioridad),
-              ),
               _InfoPill(
                 icon: Icons.location_on_outlined,
                 text: _zoneLabel(stop.zona),
@@ -608,6 +619,25 @@ class _CurrentOrderCard extends StatelessWidget {
             Text(
               route.nota!,
               style: const TextStyle(color: Color(0xFF687494), fontSize: 12),
+            ),
+          ],
+          if (stop.estado == 'registrado') ...[
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 50,
+              child: FilledButton.icon(
+                onPressed: busy ? null : () => onChangeState('en_camino'),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(busy ? 'Actualizando ruta...' : 'Salir a ruta'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AdminLayout.blue,
+                  foregroundColor: Colors.white,
+                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+              ),
             ),
           ],
         ],
@@ -768,7 +798,7 @@ class _StopRow extends StatelessWidget {
                         fontSize: 13,
                       ),
                     ),
-                    _OrderStateBadge(state: stop.estado, compact: true),
+                    _PriorityBadge(priority: stop.prioridad, compact: true),
                   ],
                 ),
                 const SizedBox(height: 5),
@@ -973,24 +1003,6 @@ class _RouteActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     if (current == null) return const SizedBox.shrink();
     final state = current!.estado;
-    if (state == 'registrado') {
-      return SizedBox(
-        height: 52,
-        child: FilledButton.icon(
-          onPressed: busy ? null : () => onChangeState('en_camino'),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(busy ? 'Actualizando ruta...' : 'Salir a ruta'),
-          style: FilledButton.styleFrom(
-            backgroundColor: AdminLayout.blue,
-            foregroundColor: Colors.white,
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-            ),
-          ),
-        ),
-      );
-    }
     if (state == 'en_camino') {
       return Row(
         children: [
@@ -1071,41 +1083,15 @@ class _RouteErrorBanner extends StatelessWidget {
   }
 }
 
-class _OrderStateBadge extends StatelessWidget {
-  const _OrderStateBadge({required this.state, this.compact = false});
+class _PriorityBadge extends StatelessWidget {
+  const _PriorityBadge({required this.priority, this.compact = false});
 
-  final String state;
+  final String priority;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final (label, foreground, background) = switch (state) {
-      'registrado' => (
-        'Registrado',
-        const Color(0xFF9B5100),
-        const Color(0xFFFFEBD6),
-      ),
-      'en_camino' => (
-        'En camino',
-        const Color(0xFF2857B2),
-        const Color(0xFFE9EDFF),
-      ),
-      'entregado' => (
-        'Entregado',
-        const Color(0xFF087A50),
-        const Color(0xFFDDF5EB),
-      ),
-      'cancelado' => (
-        'Cancelado',
-        const Color(0xFFC63827),
-        const Color(0xFFFFE3DF),
-      ),
-      _ => (
-        state.isEmpty ? 'Sin estado' : state,
-        const Color(0xFF58627A),
-        const Color(0xFFE9ECF2),
-      ),
-    };
+    final (label, foreground, background) = _priorityStyle(priority);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
@@ -1124,6 +1110,26 @@ class _OrderStateBadge extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+(String, Color, Color) _priorityStyle(String priority) {
+  switch (priority.trim().toLowerCase()) {
+    case 'mismo_dia':
+    case 'mismo día':
+      return ('Mismo día', const Color(0xFFC63827), const Color(0xFFFFE3DF));
+    case 'express':
+      return ('Express', const Color(0xFF946200), const Color(0xFFFFF1C2));
+    case 'normal':
+      return ('Normal', const Color(0xFF2857B2), const Color(0xFFE9EDFF));
+    case 'urgente':
+      return ('Urgente', const Color(0xFFC63827), const Color(0xFFFFE3DF));
+    default:
+      return (
+        _priorityLabel(priority),
+        const Color(0xFF58627A),
+        const Color(0xFFE9ECF2),
+      );
   }
 }
 
