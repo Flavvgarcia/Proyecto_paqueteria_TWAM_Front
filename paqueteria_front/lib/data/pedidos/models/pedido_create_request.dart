@@ -13,6 +13,9 @@ class PedidoCreateRequest {
     required this.trafico,
     required this.destinoLat,
     required this.destinoLng,
+    required this.clima,
+    required this.motor,
+    required this.modelo,
   });
 
   final double pesoKg;
@@ -28,6 +31,9 @@ class PedidoCreateRequest {
   final String trafico;
   final double destinoLat;
   final double destinoLng;
+  final String clima;
+  final String motor;
+  final String modelo;
 
   Map<String, dynamic> toJson() => {
     'peso_kg': pesoKg,
@@ -42,5 +48,8 @@ class PedidoCreateRequest {
     'zona_destino': zonaDestino,
     'trafico': trafico,
     'destino': {'lat': destinoLat, 'lng': destinoLng},
+    'clima': clima,
+    'motor': motor,
+    'modelo': modelo,
   };
 }

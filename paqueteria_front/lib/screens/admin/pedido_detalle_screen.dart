@@ -85,7 +85,13 @@ class _DetalleContent extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 920;
-        final routeCard = _RouteCard(detalle: detalle);
+        final routeColumn = Column(
+          children: [
+            _RouteCard(detalle: detalle),
+            const SizedBox(height: 16),
+            _WeatherForecastCard(detalle: detalle),
+          ],
+        );
         final rightColumn = Column(
           children: [
             _VehicleCard(detalle: detalle),
@@ -148,7 +154,7 @@ class _DetalleContent extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    routeCard,
+                    routeColumn,
                     const SizedBox(height: 16),
                     rightColumn,
                   ],
@@ -157,7 +163,7 @@ class _DetalleContent extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(flex: 11, child: routeCard),
+                    Expanded(flex: 11, child: routeColumn),
                     const SizedBox(width: 16),
                     Expanded(flex: 10, child: rightColumn),
                   ],
@@ -178,8 +184,8 @@ class _RouteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final plan = detalle.plan;
-    final salida = _eventTime(detalle.historial, 'en_camino');
-    final entrega = _eventTime(detalle.historial, 'entregado');
+    final distance = plan?.kilometros;
+    final duration = plan?.minutos;
 
     return _DetailCard(
       title: 'Ruta',
@@ -190,8 +196,16 @@ class _RouteCard extends StatelessWidget {
             spacing: 36,
             runSpacing: 12,
             children: [
-              _TimeValue(label: 'Hora de salida', value: salida),
-              _TimeValue(label: 'Entregado a las', value: entrega),
+              _RouteValue(
+                label: 'Distancia de la ruta',
+                value: distance == null ? '—' : '${_formatMetric(distance)} km',
+              ),
+              _RouteValue(
+                label: 'Tiempo estimado',
+                value: duration == null
+                    ? '—'
+                    : '${_formatMetric(duration)} min',
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -209,21 +223,181 @@ class _RouteCard extends StatelessWidget {
                   : const _MapUnavailable(),
             ),
           ),
-          if (plan?.indicacion != null && plan!.indicacion!.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text(
-              plan.indicacion!,
-              style: const TextStyle(color: Color(0xFF687494), fontSize: 12),
-            ),
-          ],
+          const SizedBox(height: 12),
+          Text(
+            'Ruta calculada con: ${_routeMotorLabel(detalle.motorRuta)}',
+            style: const TextStyle(color: Color(0xFF687494), fontSize: 12),
+          ),
         ],
       ),
     );
   }
 }
 
-class _TimeValue extends StatelessWidget {
-  const _TimeValue({required this.label, required this.value});
+class _WeatherForecastCard extends StatelessWidget {
+  const _WeatherForecastCard({required this.detalle});
+
+  final PedidoDetalle detalle;
+
+  @override
+  Widget build(BuildContext context) {
+    final forecast = detalle.climaInfo;
+    return _DetailCard(
+      title: 'Pronóstico del clima',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = constraints.maxWidth < 430 ? 2 : 4;
+          final spacing = 12.0;
+          final itemWidth =
+              (constraints.maxWidth - spacing * (columns - 1)) / columns;
+          return Wrap(
+            spacing: spacing,
+            runSpacing: 14,
+            children: [
+              SizedBox(
+                width: itemWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _ForecastLabel('Clima'),
+                    const SizedBox(height: 6),
+                    _WeatherBadge(clima: detalle.clima),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: itemWidth,
+                child: _ForecastValue(
+                  label: 'Viento (km/h)',
+                  value: _formatMetric(forecast?.vientoKmh),
+                ),
+              ),
+              SizedBox(
+                width: itemWidth,
+                child: _ForecastValue(
+                  label: 'Ráfagas (km/h)',
+                  value: _formatMetric(forecast?.rafagasKmh),
+                ),
+              ),
+              SizedBox(
+                width: itemWidth,
+                child: _ForecastValue(
+                  label: 'Fuente del clima',
+                  value: forecast?.fuente.isNotEmpty == true
+                      ? forecast!.fuente
+                      : '—',
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _ForecastLabel extends StatelessWidget {
+  const _ForecastLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      label,
+      style: const TextStyle(color: Color(0xFF687494), fontSize: 11),
+    );
+  }
+}
+
+class _ForecastValue extends StatelessWidget {
+  const _ForecastValue({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ForecastLabel(label),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Color(0xFF20284A),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _WeatherBadge extends StatelessWidget {
+  const _WeatherBadge({required this.clima});
+
+  final String clima;
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = clima.trim().toLowerCase().replaceAll(' ', '_');
+    final (label, icon, background, foreground) = switch (normalized) {
+      'lluvia' || 'rain' => (
+        'Lluvia',
+        Icons.water_drop,
+        const Color(0xFFD7E9FF),
+        const Color(0xFF2857B2),
+      ),
+      'despejado' || 'soleado' || 'clear' || 'sunny' => (
+        'Despejado',
+        Icons.wb_sunny,
+        const Color(0xFFFFEBD6),
+        const Color(0xFFD17700),
+      ),
+      'viento' || 'viento_fuerte' || 'wind' || 'strong_wind' => (
+        'Viento fuerte',
+        Icons.air,
+        const Color(0xFFE8EBF0),
+        const Color(0xFF5D6678),
+      ),
+      _ => (
+        clima.isEmpty ? 'No disponible' : clima,
+        Icons.cloud_outlined,
+        const Color(0xFFE8EBF0),
+        const Color(0xFF5D6678),
+      ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: foreground),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RouteValue extends StatelessWidget {
+  const _RouteValue({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -287,6 +461,9 @@ class _VehicleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final vehicle = detalle.vehiculo?.trim();
     final hasVehicle = vehicle != null && vehicle.isNotEmpty;
+    final highlightColor = detalle.planB
+        ? const Color(0xFFC63827)
+        : const Color(0xFF5065FF);
     return _DetailCard(
       title: 'Vehículo asignado',
       child: Column(
@@ -296,8 +473,10 @@ class _VehicleCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFE9EDFF),
-                border: Border.all(color: const Color(0xFF5065FF), width: 1.5),
+                color: detalle.planB
+                    ? const Color(0xFFFFF1EF)
+                    : const Color(0xFFE9EDFF),
+                border: Border.all(color: highlightColor, width: 1.5),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -331,7 +510,7 @@ class _VehicleCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const _RecommendedBadge(),
+                  _VehicleRecommendationBadge(planB: detalle.planB),
                 ],
               ),
             )
@@ -353,26 +532,33 @@ class _VehicleCard extends StatelessWidget {
   }
 }
 
-class _RecommendedBadge extends StatelessWidget {
-  const _RecommendedBadge();
+class _VehicleRecommendationBadge extends StatelessWidget {
+  const _VehicleRecommendationBadge({required this.planB});
+
+  final bool planB;
 
   @override
   Widget build(BuildContext context) {
+    final color = planB ? const Color(0xFFC63827) : const Color(0xFF2857B2);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFD7E9FF),
+        color: planB ? const Color(0xFFFFE3DF) : const Color(0xFFD7E9FF),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.smart_toy_outlined, size: 14, color: Color(0xFF2857B2)),
-          SizedBox(width: 5),
+          Icon(
+            planB ? Icons.warning_amber_rounded : Icons.smart_toy_outlined,
+            size: 14,
+            color: color,
+          ),
+          const SizedBox(width: 5),
           Text(
-            'Recomendado',
+            planB ? 'Plan B' : 'Recomendado',
             style: TextStyle(
-              color: Color(0xFF2857B2),
+              color: color,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
@@ -658,13 +844,26 @@ String _formatDate(String value) {
   return value.replaceFirst('T', ' ');
 }
 
-String _eventTime(List<PedidoEvento> events, String status) {
-  for (final event in events) {
-    if (event.estado.trim().toLowerCase() == status) {
-      return _formatDate(event.fecha);
-    }
+String _routeMotorLabel(String? motor) {
+  switch (motor?.trim().toLowerCase()) {
+    case 'ors':
+    case 'openrouteservice':
+      return 'ORS';
+    case 'dijkstra':
+      return 'Dijkstra';
+    case null:
+    case '':
+      return 'No disponible';
+    default:
+      return motor!;
   }
-  return '—';
+}
+
+String _formatMetric(num? value) {
+  if (value == null) return '—';
+  return value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toString();
 }
 
 String _statusLabel(String status) {

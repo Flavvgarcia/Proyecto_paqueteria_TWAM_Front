@@ -10,12 +10,19 @@ void main() {
       'medio': 'moto',
       'motivo': 'árbol de decisión, confianza 96%',
       'clima': 'lluvia',
+      'plan_b': true,
+      'clima_info': {
+        'detalle': {'lluvia_mm': 0.9, 'viento_kmh': 6.9, 'rafagas_kmh': 17.6},
+        'fuente': 'open-meteo',
+        'hora': '2026-11-27T03:00',
+      },
       'vehiculo': 'MOTO-01',
       'historial': [
         {'estado': 'en_camino', 'fecha': '2026-11-26 15:22:39'},
         {'estado': 'entregado', 'fecha': '2026-11-26 21:44:05'},
       ],
       'plan': {
+        'fuente': 'openrouteservice',
         'origen': {'lat': 19.7229386, 'lng': -101.1858201},
         'destino': {'lat': 19.702423, 'lng': -101.1923185},
         'trazo': [
@@ -43,6 +50,11 @@ void main() {
     expect(pedido.tarifa?.total, 193);
     expect(pedido.tarifa?.prioridad, 'mismo_dia');
     expect(pedido.clima, 'lluvia');
+    expect(pedido.planB, isTrue);
+    expect(pedido.motorRuta, 'openrouteservice');
+    expect(pedido.climaInfo?.vientoKmh, 6.9);
+    expect(pedido.climaInfo?.rafagasKmh, 17.6);
+    expect(pedido.climaInfo?.fuente, 'open-meteo');
   });
 
   test('route is unavailable when either endpoint is missing', () {

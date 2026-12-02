@@ -676,6 +676,9 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
   String _prioridad = 'normal';
   String _zonaDestino = 'centro';
   String _trafico = 'medio';
+  String _clima = 'auto';
+  String _modelo = 'arbol';
+  String _motor = 'ors';
   CoordenadaPedido? _destino;
   bool _submitting = false;
   String? _error;
@@ -689,6 +692,9 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
   static const _prioridades = ['normal', 'express', 'mismo_dia'];
   static const _zonas = ['centro', 'residencial', 'periferia', 'rural'];
   static const _traficos = ['bajo', 'medio', 'alto'];
+  static const _climas = ['auto', 'despejado', 'lluvia', 'viento_fuerte'];
+  static const _modelos = ['arbol', 'bosque', 'red'];
+  static const _motores = ['ors', 'dijkstra'];
 
   @override
   void dispose() {
@@ -768,6 +774,9 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
       trafico: _trafico,
       destinoLat: _destino!.latitude,
       destinoLng: _destino!.longitude,
+      clima: _clima,
+      motor: _motor,
+      modelo: _modelo,
     );
     final payload = jsonEncode(request.toJson());
     if (payload != _lastPayload || _idempotencyKey == null) {
@@ -928,6 +937,24 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
         return 'Normal';
       case 'express':
         return 'Express';
+      case 'auto':
+        return 'Auto';
+      case 'despejado':
+        return 'Despejado';
+      case 'lluvia':
+        return 'Lluvia';
+      case 'viento_fuerte':
+        return 'Viento fuerte';
+      case 'arbol':
+        return 'Árbol';
+      case 'bosque':
+        return 'Bosque';
+      case 'red':
+        return 'Red';
+      case 'ors':
+        return 'ORS';
+      case 'dijkstra':
+        return 'Dijkstra';
       default:
         return value;
     }
@@ -1099,6 +1126,44 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                                   onChanged: (value) => setState(
                                     () => _trafico = value ?? 'medio',
                                   ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 14,
+                            runSpacing: 10,
+                            children: [
+                              SizedBox(
+                                width: tripleWidth,
+                                child: _dropdownField(
+                                  label: 'Clima',
+                                  value: _clima,
+                                  options: _climas,
+                                  onChanged: (value) =>
+                                      setState(() => _clima = value ?? 'auto'),
+                                ),
+                              ),
+                              SizedBox(
+                                width: tripleWidth,
+                                child: _dropdownField(
+                                  label: 'Modelo',
+                                  value: _modelo,
+                                  options: _modelos,
+                                  onChanged: (value) => setState(
+                                    () => _modelo = value ?? 'arbol',
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                width: tripleWidth,
+                                child: _dropdownField(
+                                  label: 'Motor',
+                                  value: _motor,
+                                  options: _motores,
+                                  onChanged: (value) =>
+                                      setState(() => _motor = value ?? 'ors'),
                                 ),
                               ),
                             ],

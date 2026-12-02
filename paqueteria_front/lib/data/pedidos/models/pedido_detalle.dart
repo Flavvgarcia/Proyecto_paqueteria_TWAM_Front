@@ -10,6 +10,9 @@ class PedidoDetalle {
     required this.plan,
     required this.tarifa,
     this.clima = '',
+    this.planB = false,
+    this.motorRuta,
+    this.climaInfo,
   });
 
   final String folio;
@@ -22,6 +25,9 @@ class PedidoDetalle {
   final PlanPedido? plan;
   final TarifaPedido? tarifa;
   final String clima;
+  final bool planB;
+  final String? motorRuta;
+  final ClimaPedido? climaInfo;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -32,9 +38,15 @@ class PedidoDetalle {
     final rawPlan = json['plan'];
     final rawTarifa = json['tarifa'];
     final rawVehiculo = json['vehiculo'];
+    final rawClimaInfo = json['clima_info'];
     if (rawVehiculo != null && rawVehiculo is! String) {
       throw const FormatException('El vehiculo asignado no es valido.');
     }
+    if (rawClimaInfo != null && rawClimaInfo is! Map) {
+      throw const FormatException('La informacion del clima no es valida.');
+    }
+
+    final planData = rawPlan is Map ? Map<String, dynamic>.from(rawPlan) : null;
 
     return PedidoDetalle(
       folio: _stringValue(json['folio']),
@@ -46,13 +58,44 @@ class PedidoDetalle {
       historial: (rawHistorial as List? ?? const [])
           .map((item) => PedidoEvento.fromJson(_mapValue(item, 'evento')))
           .toList(),
-      plan: rawPlan is Map
-          ? PlanPedido.fromJson(Map<String, dynamic>.from(rawPlan))
-          : null,
+      plan: planData == null ? null : PlanPedido.fromJson(planData),
       tarifa: rawTarifa is Map
           ? TarifaPedido.fromJson(Map<String, dynamic>.from(rawTarifa))
           : null,
       clima: _stringValue(json['clima']),
+      planB: json['plan_b'] == true,
+      motorRuta: _firstString([
+        json['motor'],
+        planData?['motor'],
+        planData?['fuente'],
+      ]),
+      climaInfo: rawClimaInfo is Map
+          ? ClimaPedido.fromJson(Map<String, dynamic>.from(rawClimaInfo))
+          : null,
+    );
+  }
+}
+
+class ClimaPedido {
+  const ClimaPedido({
+    required this.vientoKmh,
+    required this.rafagasKmh,
+    required this.fuente,
+  });
+
+  final num? vientoKmh;
+  final num? rafagasKmh;
+  final String fuente;
+
+  factory ClimaPedido.fromJson(Map<String, dynamic> json) {
+    final rawDetalle = json['detalle'];
+    final detalle = rawDetalle is Map
+        ? Map<String, dynamic>.from(rawDetalle)
+        : const <String, dynamic>{};
+    return ClimaPedido(
+      vientoKmh: _numericValue(detalle['viento_kmh']),
+      rafagasKmh: _numericValue(detalle['rafagas_kmh']),
+      fuente: _stringValue(json['fuente']),
     );
   }
 }
@@ -203,6 +246,13 @@ Map<String, dynamic> _mapValue(Object? value, String field) {
 }
 
 String _stringValue(Object? value) => value is String ? value : '';
+
+String? _firstString(List<Object?> values) {
+  for (final value in values) {
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+  }
+  return null;
+}
 
 double? _coordinateValue(Object? value) {
   if (value is! num || !value.toDouble().isFinite) return null;

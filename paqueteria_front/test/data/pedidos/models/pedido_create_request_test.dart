@@ -19,6 +19,9 @@ void main() {
         trafico: 'medio',
         destinoLat: 19.7024,
         destinoLng: -101.1923,
+        clima: 'auto',
+        motor: 'ors',
+        modelo: 'arbol',
       );
 
       expect(request.toJson(), {
@@ -34,6 +37,9 @@ void main() {
         'zona_destino': 'centro',
         'trafico': 'medio',
         'destino': {'lat': 19.7024, 'lng': -101.1923},
+        'clima': 'auto',
+        'motor': 'ors',
+        'modelo': 'arbol',
       });
     },
   );
