@@ -44,6 +44,10 @@ al propio emulador; para acceder a la máquina anfitriona, cambia la URL a
 alcanzable desde ese dispositivo. Al ejecutar en navegador, la API también
 debe permitir solicitudes desde el origen local de Flutter (CORS).
 
+El dashboard de administración consulta `GET /metricas?dias=14` y permite
+cambiar el periodo entre hoy, 7, 14, 30 y 90 días. La disponibilidad de las
+métricas de flota depende de que el servicio de flota también responda.
+
 ## Pruebas
 
 Ejecuta las pruebas desde `paqueteria_front`:
