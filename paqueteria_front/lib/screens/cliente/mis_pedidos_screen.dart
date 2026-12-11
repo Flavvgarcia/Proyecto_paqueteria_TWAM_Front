@@ -46,13 +46,15 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
     }
   }
 
+  /// Crea el envío y abre su seguimiento.
   Future<void> _nuevo() async {
-    final creado = await mostrarNuevoPedido(context, _service);
-    if (!creado || !mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Pedido creado')));
-    await _cargar();
+    final folio = await mostrarNuevoPedido(context, _service);
+    if (folio == null || !mounted) return;
+    if (folio.isEmpty) {
+      await _cargar();
+      return;
+    }
+    context.go('/seguimiento/$folio');
   }
 
   Future<void> _cancelar(Pedido pedido) async {

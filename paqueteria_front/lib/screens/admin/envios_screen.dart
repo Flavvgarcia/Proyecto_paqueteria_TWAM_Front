@@ -5,11 +5,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/tema.dart';
 import '../../data/pedidos/models/pedido.dart';
 import '../../data/pedidos/models/pedido_create_request.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../widgets/admin_layout.dart';
+import '../../widgets/comunes/chip_fuente.dart';
 import '../../widgets/leaflet_map.dart';
 
 class EnviosScreen extends StatefulWidget {
@@ -126,15 +128,18 @@ class _EnviosScreenState extends State<EnviosScreen> {
     }
   }
 
+  /// Crea el pedido y abre su detalle, para ver de inmediato cómo se decidió todo.
   Future<void> _crearPedido() async {
-    final creado = await mostrarNuevoPedido(context, _service);
-    if (!creado) return;
-
-    await _cargarPedidos();
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Pedido creado')));
+    final folio = await mostrarNuevoPedido(context, _service);
+    if (folio == null || !mounted) return;
+    if (folio.isEmpty) {
+      await _cargarPedidos();
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Pedido $folio creado')),
+    );
+    context.go('/envios/$folio');
   }
 
   String _errorMessage(Object error) {
@@ -364,6 +369,8 @@ class _EnviosScreenState extends State<EnviosScreen> {
   }
 }
 
+/// La lista de envíos. Cada fila responde de un vistazo: qué es, en qué va, cuánto pesa,
+/// con qué se calculó la ruta, cuánto cuesta y en qué estado está.
 class _PedidosTable extends StatelessWidget {
   const _PedidosTable({
     required this.pedidos,
@@ -381,68 +388,61 @@ class _PedidosTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Material(
+      color: Tema.tarjeta,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE1E6F2)),
-        borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tema.radio),
+        side: const BorderSide(color: Tema.borde),
       ),
-      child: compact
-          ? Column(
-              children: [
-                for (var index = 0; index < pedidos.length; index++) ...[
-                  _CompactPedidoRow(
+      child: Column(
+        children: [
+          if (!compact) const _TableHeader(),
+          for (var index = 0; index < pedidos.length; index++) ...[
+            compact
+                ? _CompactPedidoRow(
                     pedido: pedidos[index],
-                    vehicleLabel: vehicleLabel(pedidos[index].medio),
+                    statusLabel: statusLabel(pedidos[index].estado),
+                    onOpen: () => onOpen(pedidos[index]),
+                  )
+                : _WidePedidoRow(
+                    pedido: pedidos[index],
                     statusLabel: statusLabel(pedidos[index].estado),
                     onOpen: () => onOpen(pedidos[index]),
                   ),
-                  if (index != pedidos.length - 1)
-                    const Divider(height: 1, color: Color(0xFFE7EAF2)),
-                ],
-              ],
-            )
-          : Column(
-              children: [
-                const _TableHeader(),
-                for (var index = 0; index < pedidos.length; index++) ...[
-                  _WidePedidoRow(
-                    pedido: pedidos[index],
-                    vehicleLabel: vehicleLabel(pedidos[index].medio),
-                    statusLabel: statusLabel(pedidos[index].estado),
-                    onOpen: () => onOpen(pedidos[index]),
-                  ),
-                  if (index != pedidos.length - 1)
-                    const Divider(height: 1, color: Color(0xFFE7EAF2)),
-                ],
-              ],
-            ),
+            if (index != pedidos.length - 1)
+              const Divider(height: 1, color: Tema.borde),
+          ],
+        ],
+      ),
     );
   }
 }
+
+// Anchos relativos de las columnas (los usan el encabezado y las filas).
+const _colFolio = 3, _colMedio = 3, _colPaquete = 3, _colRuta = 3, _colTarifa = 2, _colEstado = 2;
 
 class _TableHeader extends StatelessWidget {
   const _TableHeader();
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
-      color: Color(0xFF4F5B7E),
-      fontWeight: FontWeight.w600,
-      fontSize: 12,
+    Widget col(int flex, String texto, {TextAlign align = TextAlign.left}) => Expanded(
+      flex: flex,
+      child: Text(texto.toUpperCase(), textAlign: align, style: Tema.etiqueta.copyWith(letterSpacing: 0.6)),
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE7EAF2))),
-      ),
-      child: const Row(
+      color: Tema.suave,
+      padding: const EdgeInsets.fromLTRB(20, 12, 36, 12),
+      child: Row(
         children: [
-          Expanded(flex: 2, child: Text('Folio', style: style)),
-          Expanded(flex: 2, child: Text('Cliente', style: style)),
-          Expanded(flex: 2, child: Text('Vehículo', style: style)),
-          Expanded(flex: 2, child: Text('Estado', style: style)),
+          col(_colFolio, 'Envío'),
+          col(_colMedio, 'Medio y vehículo'),
+          col(_colPaquete, 'Paquete'),
+          col(_colRuta, 'Ruta'),
+          col(_colTarifa, 'Tarifa', align: TextAlign.right),
+          const SizedBox(width: 16),
+          col(_colEstado, 'Estado'),
         ],
       ),
     );
@@ -452,46 +452,59 @@ class _TableHeader extends StatelessWidget {
 class _WidePedidoRow extends StatelessWidget {
   const _WidePedidoRow({
     required this.pedido,
-    required this.vehicleLabel,
     required this.statusLabel,
     required this.onOpen,
   });
 
   final Pedido pedido;
-  final String vehicleLabel;
   final String statusLabel;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    const textStyle = TextStyle(color: Color(0xFF20284A), fontSize: 13);
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                flex: 2,
-                child: Text(
-                  pedido.folio,
-                  style: textStyle.copyWith(fontWeight: FontWeight.w700),
-                  overflow: TextOverflow.ellipsis,
-                ),
+    final km = pedido.distanciaKm;
+    final total = pedido.total;
+    return InkWell(
+      onTap: onOpen,
+      hoverColor: Tema.suave,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
+        child: Row(
+          children: [
+            Expanded(flex: _colFolio, child: _FolioCelda(pedido: pedido)),
+            Expanded(flex: _colMedio, child: _MedioCelda(pedido: pedido)),
+            Expanded(flex: _colPaquete, child: _PaqueteCelda(pedido: pedido)),
+            Expanded(
+              flex: _colRuta,
+              child: Row(
+                children: [
+                  Text(
+                    km == null ? '—' : '${formatoNumero(km)} km',
+                    style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 8),
+                  if (pedido.fuenteRuta != null) Flexible(child: ChipFuente(pedido.fuenteRuta)),
+                ],
               ),
-              const Expanded(flex: 2, child: Text('---', style: textStyle)),
-              Expanded(flex: 2, child: Text(vehicleLabel, style: textStyle)),
-              Expanded(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _StatusBadge(label: statusLabel),
-                ),
+            ),
+            Expanded(
+              flex: _colTarifa,
+              child: Text(
+                total == null ? '—' : '\$${formatoNumero(total)}',
+                textAlign: TextAlign.right,
+                style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w800),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: _colEstado,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _StatusBadge(label: statusLabel),
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Tema.textoSuave),
+          ],
         ),
       ),
     );
@@ -501,44 +514,164 @@ class _WidePedidoRow extends StatelessWidget {
 class _CompactPedidoRow extends StatelessWidget {
   const _CompactPedidoRow({
     required this.pedido,
-    required this.vehicleLabel,
     required this.statusLabel,
     required this.onOpen,
   });
 
   final Pedido pedido;
-  final String vehicleLabel;
   final String statusLabel;
   final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      child: ListTile(
-        onTap: onOpen,
-        contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-        title: Text(
-          pedido.folio,
-          style: const TextStyle(
-            color: Color(0xFF20284A),
-            fontWeight: FontWeight.w700,
-          ),
+    final km = pedido.distanciaKm;
+    final total = pedido.total;
+    return InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _FolioCelda(pedido: pedido)),
+                      if (total != null)
+                        Text('\$${formatoNumero(total)}',
+                            style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _MedioCelda(pedido: pedido),
+                      _PaqueteCelda(pedido: pedido),
+                      if (km != null) Text('${formatoNumero(km)} km', style: Tema.cuerpo),
+                      if (pedido.fuenteRuta != null) ChipFuente(pedido.fuenteRuta),
+                      _StatusBadge(label: statusLabel),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: Tema.textoSuave),
+          ],
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+      ),
+    );
+  }
+}
+
+class _FolioCelda extends StatelessWidget {
+  const _FolioCelda({required this.pedido});
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context) {
+    final fecha = pedido.creadoEn;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                pedido.folio,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
+            if (pedido.planB) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Plan B: el modelo no respondió y se usó el medio por defecto',
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(color: Tema.avisoFondo, borderRadius: BorderRadius.circular(6)),
+                  child: const Text('Plan B', style: TextStyle(color: Tema.aviso, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (fecha != null)
+          Text(
+            '${fecha.day.toString().padLeft(2, '0')}/${fecha.month.toString().padLeft(2, '0')} · '
+            '${fecha.hour.toString().padLeft(2, '0')}:${fecha.minute.toString().padLeft(2, '0')}',
+            style: Tema.etiqueta,
+          ),
+      ],
+    );
+  }
+}
+
+class _MedioCelda extends StatelessWidget {
+  const _MedioCelda({required this.pedido});
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        CircleAvatar(
+          radius: 15,
+          backgroundColor: Tema.infoFondo,
+          child: Icon(iconoMedio(pedido.medio), size: 16, color: Tema.azul),
+        ),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Cliente: ---'),
-              Text(vehicleLabel),
-              _StatusBadge(label: statusLabel),
+              Text(nombreMedio(pedido.medio),
+                  style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w600)),
+              Text(pedido.vehiculo ?? 'sin asignar', style: Tema.etiqueta, overflow: TextOverflow.ellipsis),
             ],
           ),
         ),
-      ),
+      ],
+    );
+  }
+}
+
+class _PaqueteCelda extends StatelessWidget {
+  const _PaqueteCelda({required this.pedido});
+
+  final Pedido pedido;
+
+  @override
+  Widget build(BuildContext context) {
+    final peso = pedido.pesoKg;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          peso == null ? '—' : '${formatoNumero(peso, decimales: 2)} kg',
+          style: const TextStyle(color: Tema.texto),
+        ),
+        if (pedido.fragil) ...[
+          const SizedBox(width: 6),
+          const Tooltip(message: 'Frágil', child: Icon(Icons.wine_bar_outlined, size: 16, color: Tema.aviso)),
+        ],
+        if (pedido.refrigerado) ...[
+          const SizedBox(width: 6),
+          const Tooltip(message: 'Refrigerado', child: Icon(Icons.ac_unit, size: 16, color: Tema.azul)),
+        ],
+        if (pedido.prioridad != null && pedido.prioridad != 'normal') ...[
+          const SizedBox(width: 6),
+          Text(nombrePrioridad(pedido.prioridad), style: Tema.etiqueta),
+        ],
+      ],
     );
   }
 }
@@ -645,9 +778,9 @@ class _FormFieldLabel extends StatelessWidget {
 }
 
 /// Abre el formulario de nuevo pedido. Lo usan el admin (Envíos) y el cliente (Mis pedidos).
-/// Regresa true si se creó el pedido.
-Future<bool> mostrarNuevoPedido(BuildContext context, PedidoService service) async {
-  final creado = await showDialog<bool>(
+/// Regresa el folio del pedido creado (o null si se cerró sin crear).
+Future<String?> mostrarNuevoPedido(BuildContext context, PedidoService service) async {
+  return showDialog<String>(
     context: context,
     barrierDismissible: false,
     builder: (_) => _PedidoCreateDialog(
@@ -655,13 +788,12 @@ Future<bool> mostrarNuevoPedido(BuildContext context, PedidoService service) asy
           service.crear(request, idempotencyKey: idempotencyKey),
     ),
   );
-  return creado == true;
 }
 
 class _PedidoCreateDialog extends StatefulWidget {
   const _PedidoCreateDialog({required this.onSubmit});
 
-  final Future<void> Function(
+  final Future<String?> Function(
     PedidoCreateRequest request,
     String idempotencyKey,
   )
@@ -800,8 +932,9 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
       _error = null;
     });
     try {
-      await widget.onSubmit(request, _idempotencyKey!);
-      if (mounted) Navigator.of(context).pop(true);
+      final folio = await widget.onSubmit(request, _idempotencyKey!);
+      // Sin folio (respuesta rara) igual se cierra: la lista se recarga y ahí aparece.
+      if (mounted) Navigator.of(context).pop(folio ?? '');
     } catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));
     } finally {

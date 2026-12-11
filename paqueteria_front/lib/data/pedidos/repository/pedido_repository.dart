@@ -51,15 +51,32 @@ class PedidoRepository {
     return PedidoDetalle.fromJson(Map<String, dynamic>.from(data));
   }
 
-  Future<void> create(
+  /// Crea el pedido y regresa su folio. Un 503 con folio también es éxito: es el plan B
+  /// (el pedido SÍ se creó, con el medio por defecto, porque el modelo no respondió).
+  Future<String?> create(
     PedidoCreateRequest request, {
     required String idempotencyKey,
   }) async {
-    await _client.post(
+    final response = await _client.post(
       _path,
       data: request.toJson(),
-      options: Options(headers: {'Idempotency-Key': idempotencyKey}),
+      options: Options(
+        headers: {'Idempotency-Key': idempotencyKey},
+        validateStatus: (status) =>
+            status != null && (status < 300 || status == 503),
+      ),
     );
+    final data = _unwrapResponse(response.data);
+    final folio = data is Map ? data['folio'] : null;
+    if (response.statusCode == 503 && folio is! String) {
+      // 503 sin folio: de verdad falló (p. ej. la base de datos no respondió).
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+      );
+    }
+    return folio is String ? folio : null;
   }
 
   Future<void> updateEstado(String folio, String estado) async {
