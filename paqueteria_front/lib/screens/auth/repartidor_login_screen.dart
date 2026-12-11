@@ -1,9 +1,7 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/operador_session.dart';
-import '../../data/operador/service/operador_service.dart';
+import '../../data/auth/service/auth_service.dart';
 
 class RepartidorLoginScreen extends StatefulWidget {
   const RepartidorLoginScreen({super.key});
@@ -14,15 +12,17 @@ class RepartidorLoginScreen extends StatefulWidget {
 
 class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _claveController = TextEditingController();
-  final _service = OperadorService();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _service = AuthService();
   bool _submitting = false;
   bool _obscureClave = true;
   String? _error;
 
   @override
   void dispose() {
-    _claveController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -34,34 +34,16 @@ class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
       _error = null;
     });
 
-    final clave = _claveController.text.trim();
     try {
-      final valid = await _service.validarClave(clave);
-      if (!mounted) return;
-      if (!valid) {
-        setState(() => _error = 'Clave de operador incorrecta.');
-        return;
-      }
-
-      OperadorSession.start(clave);
-      context.go('/repartidor/pedidos');
-    } on DioException catch (error) {
-      if (!mounted) return;
-      if (error.response?.statusCode == 403) {
-        final response = error.response?.data;
-        final message = response is Map && response['error'] is String
-            ? response['error'] as String
-            : 'Clave de operador incorrecta.';
-        setState(() => _error = message);
-      } else if (error.response?.statusCode != null) {
-        setState(() => _error = 'Error HTTP ${error.response!.statusCode}.');
-      } else if (error.type == DioExceptionType.connectionError) {
-        setState(() => _error = 'No se pudo conectar con el servidor.');
-      } else {
-        setState(() => _error = 'No se pudo validar la clave de operador.');
-      }
+      // Cada repartidor tiene su cuenta (la da de alta el admin) con su vehículo asignado:
+      // entra directo a la ruta de ESE vehículo.
+      final usuario = await _service.iniciarSesion(
+        _emailController.text.trim(),
+        _passwordController.text,
+      );
+      if (mounted) context.go(usuario.inicio);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = mensajeDeError(error));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -172,7 +154,7 @@ class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
                             ),
                             const SizedBox(height: 8),
                             const Text(
-                              'Ingresa tu clave de operador para continuar.',
+                              'Entra con el correo y la contraseña que te dio el administrador.',
                               style: TextStyle(
                                 color: Color(0xFF657782),
                                 fontSize: 14,
@@ -181,7 +163,7 @@ class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
                             ),
                             const SizedBox(height: 24),
                             const Text(
-                              'Clave de operador',
+                              'Correo electrónico',
                               style: TextStyle(
                                 color: Color(0xFF173247),
                                 fontSize: 13,
@@ -190,21 +172,62 @@ class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
                             ),
                             const SizedBox(height: 7),
                             TextFormField(
-                              controller: _claveController,
+                              controller: _emailController,
                               enabled: !_submitting,
-                              obscureText: _obscureClave,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
                               validator: (value) =>
                                   value == null || value.trim().isEmpty
-                                  ? 'Ingresa tu clave de operador.'
+                                  ? 'Ingresa tu correo.'
                                   : null,
                               style: const TextStyle(
                                 fontSize: 14,
                                 color: Color(0xFF173247),
                               ),
                               decoration: InputDecoration(
-                                hintText: 'Clave de operador',
+                                hintText: 'nombre@correo.com',
+                                hintStyle: const TextStyle(
+                                  color: Color(0xFF657782),
+                                  fontSize: 14,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 15,
+                                ),
+                                border: _inputBorder(),
+                                enabledBorder: _inputBorder(),
+                                focusedBorder: _inputBorder(
+                                  color: const Color(0xFF2F5DB3),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            const Text(
+                              'Contraseña',
+                              style: TextStyle(
+                                color: Color(0xFF173247),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 7),
+                            TextFormField(
+                              controller: _passwordController,
+                              enabled: !_submitting,
+                              obscureText: _obscureClave,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                  ? 'Ingresa tu contraseña.'
+                                  : null,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: Color(0xFF173247),
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Tu contraseña',
                                 hintStyle: const TextStyle(
                                   color: Color(0xFF657782),
                                   fontSize: 14,
@@ -215,8 +238,8 @@ class _RepartidorLoginScreenState extends State<RepartidorLoginScreen> {
                                 ),
                                 suffixIcon: IconButton(
                                   tooltip: _obscureClave
-                                      ? 'Mostrar clave'
-                                      : 'Ocultar clave',
+                                      ? 'Mostrar contraseña'
+                                      : 'Ocultar contraseña',
                                   onPressed: _submitting
                                       ? null
                                       : () => setState(

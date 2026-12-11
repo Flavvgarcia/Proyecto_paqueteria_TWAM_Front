@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/auth/service/auth_service.dart';
+
 const _brandBlue = Color(0xFF1E355D);
 const _actionBlue = Color(0xFF2F5DB3);
 const _textBlue = Color(0xFF173247);
@@ -19,8 +21,11 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _authService = AuthService();
   bool _isRegistering = false;
   bool _acceptTerms = false;
+  bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -31,8 +36,10 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) {
+  /// Inicia sesión (o crea la cuenta de cliente) en el backend y lleva a cada quien a su
+  /// pantalla según su rol: admin -> dashboard, repartidor -> su ruta, cliente -> sus pedidos.
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) {
       return;
     }
     if (_isRegistering && !_acceptTerms) {
@@ -43,7 +50,28 @@ class _LoginScreenState extends State<LoginScreen> {
       );
       return;
     }
-    context.go('/dashboard');
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      final usuario = _isRegistering
+          ? await _authService.registrarse(
+              nombre: _nameController.text.trim(),
+              email: _emailController.text.trim(),
+              password: _passwordController.text,
+              telefono: _phoneController.text.replaceAll(RegExp(r'[\s-]'), ''),
+            )
+          : await _authService.iniciarSesion(
+              _emailController.text.trim(),
+              _passwordController.text,
+            );
+      if (mounted) context.go(usuario.inicio);
+    } catch (error) {
+      if (mounted) setState(() => _error = mensajeDeError(error));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   void _setMode(bool registering) {
@@ -53,6 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _isRegistering = registering;
       _acceptTerms = false;
+      _error = null;
     });
     _formKey.currentState?.reset();
   }
@@ -60,6 +89,32 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _required(String? value, String message) {
     if (value == null || value.trim().isEmpty) {
       return message;
+    }
+    return null;
+  }
+
+  String? _validateEmail(String? value) {
+    final email = value?.trim() ?? '';
+    if (email.isEmpty) return 'Ingresa tu correo';
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return 'Escribe un correo válido';
+    }
+    return null;
+  }
+
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) return 'Ingresa tu contraseña';
+    if (_isRegistering && value.length < 8) {
+      return 'La contraseña debe tener al menos 8 caracteres';
+    }
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    final digits = (value ?? '').replaceAll(RegExp(r'[\s-]'), '');
+    if (digits.isEmpty) return 'Ingresa tu teléfono';
+    if (!RegExp(r'^\d{10}$').hasMatch(digits)) {
+      return 'El teléfono debe tener 10 dígitos';
     }
     return null;
   }
@@ -91,6 +146,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   onModeChanged: _setMode,
                   onSubmit: _submit,
                   requiredValidator: _required,
+                  emailValidator: _validateEmail,
+                  passwordValidator: _validatePassword,
+                  phoneValidator: _validatePhone,
+                  submitting: _submitting,
+                  error: _error,
                 ),
               ),
             ],
@@ -237,6 +297,11 @@ class _FormPanel extends StatelessWidget {
     required this.onModeChanged,
     required this.onSubmit,
     required this.requiredValidator,
+    required this.emailValidator,
+    required this.passwordValidator,
+    required this.phoneValidator,
+    required this.submitting,
+    required this.error,
   });
 
   final bool isRegistering;
@@ -250,6 +315,11 @@ class _FormPanel extends StatelessWidget {
   final ValueChanged<bool> onModeChanged;
   final VoidCallback onSubmit;
   final String? Function(String?, String) requiredValidator;
+  final FormFieldValidator<String> emailValidator;
+  final FormFieldValidator<String> passwordValidator;
+  final FormFieldValidator<String> phoneValidator;
+  final bool submitting;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
@@ -303,8 +373,7 @@ class _FormPanel extends StatelessWidget {
                     helper: '10 dígitos, para avisarte de tus entregas.',
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    validator: (value) =>
-                        requiredValidator(value, 'Ingresa tu teléfono'),
+                    validator: phoneValidator,
                   ),
                   const SizedBox(height: 18),
                 ],
@@ -313,8 +382,7 @@ class _FormPanel extends StatelessWidget {
                   hint: 'nombre@correo.com',
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
-                  validator: (value) =>
-                      requiredValidator(value, 'Ingresa tu correo'),
+                  validator: emailValidator,
                 ),
                 const SizedBox(height: 18),
                 _Field(
@@ -323,18 +391,15 @@ class _FormPanel extends StatelessWidget {
                   controller: passwordController,
                   obscureText: true,
                   helper: isRegistering ? 'Mínimo 8 caracteres.' : null,
-                  validator: (value) =>
-                      requiredValidator(value, 'Ingresa tu contraseña'),
+                  validator: passwordValidator,
+                  onSubmitted: (_) => onSubmit(),
                 ),
                 if (!isRegistering) ...[
                   const SizedBox(height: 10),
+                  // No hay correo de recuperación: el administrador restablece la contraseña.
                   const Text(
-                    '¿Olvidaste tu contraseña?',
-                    style: TextStyle(
-                      color: _textBlue,
-                      fontSize: 13,
-                      decoration: TextDecoration.underline,
-                    ),
+                    '¿Olvidaste tu contraseña? Pídele al administrador que la restablezca.',
+                    style: TextStyle(color: _mutedText, fontSize: 12),
                   ),
                 ],
                 if (isRegistering) ...[
@@ -359,11 +424,28 @@ class _FormPanel extends StatelessWidget {
                     ],
                   ),
                 ],
+                if (error != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFE3DF),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      error!,
+                      style: const TextStyle(
+                        color: Color(0xFFC63827),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 52,
                   child: FilledButton(
-                    onPressed: onSubmit,
+                    onPressed: submitting ? null : onSubmit,
                     style: FilledButton.styleFrom(
                       backgroundColor: _actionBlue,
                       shape: RoundedRectangleBorder(
@@ -374,9 +456,18 @@ class _FormPanel extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: Text(
-                      isRegistering ? 'Crear mi cuenta' : 'Iniciar sesión',
-                    ),
+                    child: submitting
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            isRegistering ? 'Crear mi cuenta' : 'Iniciar sesión',
+                          ),
                   ),
                 ),
                 if (!isRegistering) ...[
@@ -384,7 +475,9 @@ class _FormPanel extends StatelessWidget {
                   SizedBox(
                     height: 50,
                     child: OutlinedButton(
-                      onPressed: () => context.go('/repartidor/login'),
+                      onPressed: submitting
+                          ? null
+                          : () => context.go('/repartidor/login'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _actionBlue,
                         side: const BorderSide(color: _actionBlue, width: 1.4),
@@ -486,6 +579,7 @@ class _Field extends StatelessWidget {
     this.helper,
     this.keyboardType,
     this.obscureText = false,
+    this.onSubmitted,
   });
 
   final String label;
@@ -495,6 +589,7 @@ class _Field extends StatelessWidget {
   final String? Function(String?) validator;
   final TextInputType? keyboardType;
   final bool obscureText;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   Widget build(BuildContext context) {
@@ -515,6 +610,7 @@ class _Field extends StatelessWidget {
           keyboardType: keyboardType,
           obscureText: obscureText,
           validator: validator,
+          onFieldSubmitted: onSubmitted,
           style: const TextStyle(fontSize: 14, color: _textBlue),
           decoration: InputDecoration(
             hintText: hint,
