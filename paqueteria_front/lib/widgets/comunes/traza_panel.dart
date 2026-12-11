@@ -25,9 +25,15 @@ class TrazaPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = pasos.isEmpty ? null : pasos.last.ms;
     final servicios = {for (final p in pasos) p.servicio};
-    return Container(
-      decoration: Tema.cajaTarjeta(),
+    // Material (y no un Container con color): ExpansionTile usa un ListTile, y Flutter exige
+    // un Material entre él y cualquier fondo de color, o lanza "ink splashes may be invisible".
+    return Material(
+      color: Tema.tarjeta,
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tema.radio),
+        side: const BorderSide(color: Tema.borde),
+      ),
       child: Theme(
         // Sin las líneas que ExpansionTile pone arriba y abajo.
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
