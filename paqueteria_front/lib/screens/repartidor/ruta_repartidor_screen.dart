@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/sesion.dart';
+import '../../core/tema.dart';
+import '../../widgets/comunes/chip_fuente.dart';
+import '../../widgets/comunes/tarjeta_decision.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../data/repartidor/models/repartidor_ruta.dart';
@@ -187,12 +190,6 @@ class _RutaRepartidorScreenState extends State<RutaRepartidorScreen> {
                                 ? () => context.go('/repartidor/pedidos')
                                 : null,
                           ),
-                          const SizedBox(height: 18),
-                          _RouteEngineSelector(
-                            selectedMotor: _motor,
-                            onChanged: _selectMotor,
-                            enabled: !_loading && !_updatingState,
-                          ),
                           if (_error != null) ...[
                             const SizedBox(height: 14),
                             _RouteErrorBanner(
@@ -214,6 +211,11 @@ class _RutaRepartidorScreenState extends State<RutaRepartidorScreen> {
                                 loading: _loading,
                                 updatingState: _updatingState,
                                 onChangeState: _changeOrderState,
+                                motorSelector: _RouteEngineSelector(
+                                  selectedMotor: _motor,
+                                  onChanged: _selectMotor,
+                                  enabled: !_loading && !_updatingState,
+                                ),
                               ),
                             ),
                         ],
@@ -349,21 +351,15 @@ class _RouteEngineSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _RouteCard(
+    // Va dentro de la tarjeta "Cómo se calculó esta ruta": sin tarjeta propia.
+    return Padding(
+      padding: EdgeInsets.zero,
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: 12,
         runSpacing: 8,
         children: [
-          const Text(
-            'Calcular la ruta con:',
-            style: TextStyle(
-              color: Color(0xFF20284A),
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
           Wrap(
             spacing: 8,
             children: [
@@ -447,6 +443,7 @@ class _RouteContent extends StatelessWidget {
     required this.loading,
     required this.updatingState,
     required this.onChangeState,
+    required this.motorSelector,
   });
 
   final RepartidorRuta route;
@@ -454,6 +451,7 @@ class _RouteContent extends StatelessWidget {
   final bool loading;
   final bool updatingState;
   final ValueChanged<String> onChangeState;
+  final Widget motorSelector;
 
   @override
   Widget build(BuildContext context) {
@@ -478,19 +476,41 @@ class _RouteContent extends StatelessWidget {
     final summaryCard = _SummaryCard(summary: summary);
     final occupancyCard = _OccupancyCard(occupancy: route.ocupacion);
 
+    final actionBar = current?.estado == 'en_camino'
+        ? _RouteActionBar(
+            current: current,
+            busy: isBusy,
+            onChangeState: onChangeState,
+            // El backend solo deja cancelar al admin (el repartidor marca en camino/entregado).
+            canCancel: Sesion.usuario?.esAdmin == true,
+          )
+        : null;
+    final pedidoYAccion = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        currentCard,
+        if (actionBar != null) ...[const SizedBox(height: 12), actionBar],
+      ],
+    );
+    final comoSeCalculo = _ComoSeCalculoRuta(route: route, motorSelector: motorSelector);
+
+    // Rediseño: lo que el repartidor necesita primero (mapa y la parada actual con UNA
+    // acción grande) arriba; el resumen del día y el "cómo se calculó" después.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        mapCard,
+        const SizedBox(height: 14),
         if (compact) ...[
-          currentCard,
+          pedidoYAccion,
+          const SizedBox(height: 14),
+          stopsCard,
           const SizedBox(height: 14),
           summaryCard,
           const SizedBox(height: 14),
           occupancyCard,
           const SizedBox(height: 14),
-          mapCard,
-          const SizedBox(height: 14),
-          stopsCard,
+          comoSeCalculo,
         ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -499,9 +519,7 @@ class _RouteContent extends StatelessWidget {
                 flex: 6,
                 child: Column(
                   children: [
-                    currentCard,
-                    const SizedBox(height: 14),
-                    mapCard,
+                    pedidoYAccion,
                     const SizedBox(height: 14),
                     stopsCard,
                   ],
@@ -515,23 +533,61 @@ class _RouteContent extends StatelessWidget {
                     summaryCard,
                     const SizedBox(height: 14),
                     occupancyCard,
+                    const SizedBox(height: 14),
+                    comoSeCalculo,
                   ],
                 ),
               ),
             ],
           ),
         ],
-        if (current?.estado == 'en_camino') ...[
-          const SizedBox(height: 18),
-          _RouteActionBar(
-            current: current,
-            busy: isBusy,
-            onChangeState: onChangeState,
-            // El backend solo deja cancelar al admin (el repartidor marca en camino/entregado).
-            canCancel: Sesion.usuario?.esAdmin == true,
-          ),
-        ],
       ],
+    );
+  }
+}
+
+/// La capa "cómo se calculó" de la ruta: con qué motor salió el tramo actual (de verdad,
+/// no el que se pidió), cómo ordena flota las paradas, y el selector para probar el otro motor.
+class _ComoSeCalculoRuta extends StatelessWidget {
+  const _ComoSeCalculoRuta({required this.route, required this.motorSelector});
+
+  final RepartidorRuta route;
+  final Widget motorSelector;
+
+  @override
+  Widget build(BuildContext context) {
+    final tramo = route.tramo;
+    final pedido = route.motor == 'ors' ? 'openrouteservice' : route.motor;
+    final cambio = tramo != null &&
+        tramo.fuente.isNotEmpty &&
+        tramo.fuente != pedido &&
+        tramo.fuente != 'linea_recta';
+    return TarjetaDecision(
+      titulo: 'Cómo se calculó esta ruta',
+      icono: Icons.account_tree_outlined,
+      fuente: tramo == null ? null : ChipFuente(tramo.fuente, prefijo: 'tramo con'),
+      aviso: cambio
+          ? 'Se pidió ${Fuente.de(route.motor).etiqueta}, pero el tramo salió con '
+                '${Fuente.de(tramo!.fuente).etiqueta}.'
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (tramo != null && tramo.indicacion.isNotEmpty) ...[
+            Text(tramo.indicacion, style: Tema.cuerpo),
+            const SizedBox(height: 8),
+          ],
+          Text(
+            'El orden de las ${route.paradas.length} paradas lo decide flota: mete cada pedido '
+            'nuevo donde agrega menos kilómetros y luego mejora el recorrido con 2-opt.',
+            style: Tema.etiqueta,
+          ),
+          const SizedBox(height: 14),
+          const Text('Probar con otro motor', style: Tema.etiqueta),
+          const SizedBox(height: 6),
+          motorSelector,
+        ],
+      ),
     );
   }
 }
