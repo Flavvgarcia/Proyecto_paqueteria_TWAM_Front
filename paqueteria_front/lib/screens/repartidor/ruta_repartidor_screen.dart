@@ -568,7 +568,7 @@ class _ComoSeCalculoRuta extends StatelessWidget {
       fuente: tramo == null ? null : ChipFuente(tramo.fuente, prefijo: 'tramo con'),
       aviso: cambio
           ? 'Se pidió ${Fuente.de(route.motor).etiqueta}, pero el tramo salió con '
-                '${Fuente.de(tramo!.fuente).etiqueta}.'
+                '${Fuente.de(tramo.fuente).etiqueta}.'
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

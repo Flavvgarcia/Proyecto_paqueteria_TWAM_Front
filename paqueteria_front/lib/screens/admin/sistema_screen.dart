@@ -13,7 +13,7 @@ import '../../widgets/comunes/traza_panel.dart';
 /// Pestaña Sistema (solo admin): enseña la arquitectura funcionando.
 ///   - Salud de los 7 servicios y cuánto tarda cada uno (GET /sistema).
 ///   - Comparador de motores: el mismo tramo con Dijkstra y con ORS (GET /comparar).
-///   - Buscar un pedido por su X-Request-ID (GET /peticiones/<id>).
+///   - Buscar un pedido por su X-Request-ID (`GET /peticiones/<id>`).
 ///   - Cuentas: dar de alta repartidores, restablecer contraseñas, desactivar.
 class SistemaScreen extends StatelessWidget {
   const SistemaScreen({super.key});
@@ -99,7 +99,7 @@ class _Seccion extends StatelessWidget {
                   ],
                 ),
               ),
-              if (accion != null) accion!,
+              ?accion,
             ],
           ),
           const SizedBox(height: 16),
@@ -253,7 +253,7 @@ class _TarjetaServicio extends StatelessWidget {
             [
               if (salud.ms != null) '${formatoNumero(salud.ms!)} ms',
               if (salud.http != null) 'HTTP ${salud.http}',
-              if (extra != null) extra,
+              ?extra,
             ].join(' · '),
             style: Tema.mono,
           ),

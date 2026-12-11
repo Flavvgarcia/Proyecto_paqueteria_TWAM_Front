@@ -46,7 +46,7 @@ class TarjetaDecision extends StatelessWidget {
               Icon(icono, size: 18, color: Tema.azul),
               const SizedBox(width: 8),
               Expanded(child: Text(titulo, style: Tema.tituloTarjeta)),
-              if (fuente != null) fuente!,
+              ?fuente,
             ],
           ),
           if (cifra != null) ...[

@@ -29,7 +29,7 @@ class SistemaRepository {
     return ComparacionMotores.fromJson(_map(response.data));
   }
 
-  /// GET /peticiones/<id>: el pedido que creó la petición con ese X-Request-ID.
+  /// `GET /peticiones/<id>`: el pedido que creó la petición con ese X-Request-ID.
   Future<PedidoDetalle> buscarPeticion(String id) async {
     final response = await _client.get('/peticiones/${Uri.encodeComponent(id)}');
     return PedidoDetalle.fromJson(_map(response.data));
@@ -69,7 +69,7 @@ class SistemaRepository {
     return _cuenta(response.data);
   }
 
-  /// PATCH /usuarios/<id>: cambiar nombre, teléfono, contraseña, vehículo o activo.
+  /// `PATCH /usuarios/<id>`: cambiar nombre, teléfono, contraseña, vehículo o activo.
   Future<CuentaUsuario> editarUsuario(int id, Map<String, dynamic> cambios) async {
     final response = await _client.patch('/usuarios/$id', data: cambios);
     return _cuenta(response.data);

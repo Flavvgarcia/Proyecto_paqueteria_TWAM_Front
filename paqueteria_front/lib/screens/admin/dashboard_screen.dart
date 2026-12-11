@@ -435,7 +435,7 @@ class _Seccion extends StatelessWidget {
             ],
           ),
         ),
-        if (accion != null) accion!,
+        ?accion,
       ],
     );
   }

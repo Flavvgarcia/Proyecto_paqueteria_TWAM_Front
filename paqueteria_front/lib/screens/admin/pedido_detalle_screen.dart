@@ -51,7 +51,7 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
     });
   }
 
-  /// Cambia el estado con PATCH /pedidos/<folio> (con la sesión del admin) y recarga.
+  /// Cambia el estado con `PATCH /pedidos/<folio>` (con la sesión del admin) y recarga.
   Future<void> _cambiarEstado(String folio, String nuevo) async {
     final confirmado = await showDialog<bool>(
       context: context,
@@ -587,8 +587,8 @@ class _TarjetaClima extends StatelessWidget {
           ? (info?.fuente == 'manual' ? 'Escrito a mano al crear el pedido' : null)
           : 'Pronóstico para las $hora',
       aviso: supuesto
-          ? (info?.aviso ?? 'El servicio de clima no respondió') +
-                ': se asumió el clima más prudente.'
+          ? '${info?.aviso ?? 'El servicio de clima no respondió'}: '
+                'se asumió el clima más prudente.'
           : null,
       child: Column(
         children: [
