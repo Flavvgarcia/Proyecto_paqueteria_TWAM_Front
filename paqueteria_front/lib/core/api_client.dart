@@ -8,7 +8,10 @@ class ApiClient {
     BaseOptions(
       baseUrl: _requiredBaseUrl,
       connectTimeout: const Duration(seconds: 10),
-      receiveTimeout: const Duration(seconds: 10),
+      // Crear un pedido consulta clima, rutas, recomendar y flota: con ORS lento puede tardar
+      // más de 10 s. Si se corta antes, el pedido SÍ se crea pero la app muestra error
+      // (al reintentar no se duplica: se reusa la misma Idempotency-Key).
+      receiveTimeout: const Duration(seconds: 30),
       headers: {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
