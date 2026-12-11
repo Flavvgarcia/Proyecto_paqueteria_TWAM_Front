@@ -5,10 +5,10 @@ import 'package:paqueteria_front/data/pedidos/repository/pedido_repository.dart'
 
 void main() {
   test(
-    'PATCHes the requested order state with operator authorization',
+    'PATCHes the requested order state with the session token',
     () async {
       final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
-      dio.options.headers['Authorization'] = 'Bearer operator-key';
+      dio.options.headers['Authorization'] = 'Bearer token-de-sesion';
       RequestOptions? capturedRequest;
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -25,10 +25,47 @@ void main() {
 
       expect(capturedRequest?.method, 'PATCH');
       expect(capturedRequest?.path, '/pedidos/LL-1039');
-      expect(capturedRequest?.headers['Authorization'], 'Bearer operator-key');
+      expect(capturedRequest?.headers['Authorization'], 'Bearer token-de-sesion');
       expect(capturedRequest?.data, {'estado': 'en_camino'});
     },
   );
+
+  test('GETs only the signed-in account orders from /mis-pedidos', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
+    RequestOptions? capturedRequest;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          capturedRequest = options;
+          handler.resolve(
+            Response<Object?>(
+              requestOptions: options,
+              statusCode: 200,
+              data: [
+                {
+                  'folio': 'LL-7',
+                  'medio': 'moto',
+                  'estado': 'registrado',
+                  'vehiculo': 'MOTO-01',
+                  'siguientes': ['en_camino', 'cancelado'],
+                  'plan': {'fuente': 'dijkstra'},
+                  'tarifa': {'total': 120},
+                },
+              ],
+            ),
+          );
+        },
+      ),
+    );
+
+    final pedidos = await PedidoRepository(client: dio).getMine();
+
+    expect(capturedRequest?.path, '/mis-pedidos');
+    expect(pedidos.single.vehiculo, 'MOTO-01');
+    expect(pedidos.single.siguientes, contains('cancelado'));
+    expect(pedidos.single.fuenteRuta, 'dijkstra');
+    expect(pedidos.single.total, 120);
+  });
 
   test('POSTs the create payload with its idempotency key', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));

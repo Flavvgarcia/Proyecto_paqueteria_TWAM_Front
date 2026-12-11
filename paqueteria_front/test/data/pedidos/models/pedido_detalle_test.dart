@@ -57,6 +57,26 @@ void main() {
     expect(pedido.climaInfo?.fuente, 'open-meteo');
   });
 
+  test('reads the allowed next states and who signed each event', () {
+    final pedido = PedidoDetalle.fromJson({
+      'folio': 'LL-1',
+      'estado': 'en_camino',
+      'siguientes': ['entregado', 'cancelado'],
+      'historial': [
+        {'estado': 'registrado', 'fecha': '2026-12-01 10:00:00'},
+        {
+          'estado': 'en_camino',
+          'fecha': '2026-12-01 11:00:00',
+          'por': 'María (repartidor)',
+        },
+      ],
+    });
+
+    expect(pedido.siguientes, ['entregado', 'cancelado']);
+    expect(pedido.historial.first.por, isNull);
+    expect(pedido.historial.last.por, 'María (repartidor)');
+  });
+
   test('route is unavailable when either endpoint is missing', () {
     final plan = PlanPedido.fromJson({
       'origen': {'lat': 19.7, 'lng': -101.1},
