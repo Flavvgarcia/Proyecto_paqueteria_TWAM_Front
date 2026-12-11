@@ -777,12 +777,49 @@ class _FormFieldLabel extends StatelessWidget {
   }
 }
 
+/// Un bloque del formulario de nuevo envío: título con ícono y su contenido en una tarjeta.
+class _Seccion extends StatelessWidget {
+  const _Seccion({required this.icono, required this.titulo, required this.child, this.subtitulo});
+
+  final IconData icono;
+  final String titulo;
+  final String? subtitulo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: Tema.cajaTarjeta(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icono, size: 18, color: Tema.azul),
+              const SizedBox(width: 8),
+              Text(titulo, style: Tema.tituloTarjeta),
+            ],
+          ),
+          if (subtitulo != null) ...[
+            const SizedBox(height: 2),
+            Text(subtitulo!, style: Tema.etiqueta),
+          ],
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
 /// Abre el formulario de nuevo pedido. Lo usan el admin (Envíos) y el cliente (Mis pedidos).
 /// Regresa el folio del pedido creado (o null si se cerró sin crear).
 Future<String?> mostrarNuevoPedido(BuildContext context, PedidoService service) async {
   return showDialog<String>(
     context: context,
-    barrierDismissible: false,
+    // Pulsar afuera la cierra (mientras se está creando, PopScope no deja cerrarla).
+    barrierDismissible: true,
     builder: (_) => _PedidoCreateDialog(
       onSubmit: (request, idempotencyKey) =>
           service.crear(request, idempotencyKey: idempotencyKey),
@@ -983,6 +1020,7 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
         const SizedBox(height: 6),
         DropdownButtonFormField<String>(
           initialValue: value,
+          isExpanded: true,
           decoration: _formInputDecoration(),
           style: const TextStyle(color: Color(0xFF20284A), fontSize: 14),
           icon: const Icon(Icons.arrow_drop_down, color: Color(0xFF20284A)),
@@ -1003,11 +1041,11 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
   InputDecoration _formInputDecoration() {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
-      borderSide: const BorderSide(color: Color(0xFFDCE3F2)),
+      borderSide: const BorderSide(color: Tema.borde),
     );
     return InputDecoration(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: Tema.suave,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       constraints: const BoxConstraints(minHeight: 48),
@@ -1025,36 +1063,24 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
     );
   }
 
-  Widget _flagCheckbox(String label, bool value, ValueChanged<bool> onChanged) {
-    return InkWell(
-      onTap: _submitting ? null : () => onChanged(!value),
-      borderRadius: BorderRadius.circular(6),
-      child: Padding(
-        padding: const EdgeInsets.only(right: 20, top: 2, bottom: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Checkbox(
-              value: value,
-              onChanged: _submitting
-                  ? null
-                  : (checked) => onChanged(checked ?? false),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-              side: const BorderSide(color: Color(0xFF303030), width: 1.5),
-              activeColor: AdminLayout.blue,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFF20284A),
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
+  Widget _flagCheckbox(
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged, {
+    IconData? icono,
+  }) {
+    return FilterChip(
+      avatar: icono == null ? null : Icon(icono, size: 16, color: value ? Tema.azul : Tema.textoMedio),
+      label: Text(label),
+      selected: value,
+      showCheckmark: false,
+      onSelected: _submitting ? null : onChanged,
+      selectedColor: Tema.infoFondo,
+      backgroundColor: Tema.tarjeta,
+      side: BorderSide(color: value ? Tema.azul : Tema.borde),
+      labelStyle: TextStyle(
+        color: value ? Tema.azul : Tema.texto,
+        fontWeight: FontWeight.w700,
       ),
     );
   }
@@ -1107,345 +1133,299 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final screenSize = MediaQuery.sizeOf(context);
+    final pantalla = MediaQuery.sizeOf(context);
+    final ancho = math.min(pantalla.width - 32, 1180.0);
+    final alto = math.min(pantalla.height - 32, 820.0);
+    final dosColumnas = ancho >= 900;
+
+    final formulario = Form(
+      key: _formKey,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(24, 4, dosColumnas ? 12 : 24, 20),
+        children: [
+          _Seccion(
+            icono: Icons.inventory_2_outlined,
+            titulo: 'El paquete',
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _numberField(label: 'Peso (kg)', controller: _peso, maximum: 1000)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _numberField(
+                        label: 'Valor declarado (MXN)',
+                        controller: _valorDeclarado,
+                        maximum: 10000000,
+                        allowZero: true,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _numberField(label: 'Largo (cm)', controller: _largo, maximum: 500)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _numberField(label: 'Ancho (cm)', controller: _ancho, maximum: 500)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _numberField(label: 'Alto (cm)', controller: _alto, maximum: 500)),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      _flagCheckbox('Frágil', _fragil, (v) => setState(() => _fragil = v),
+                          icono: Icons.wine_bar_outlined),
+                      _flagCheckbox('Refrigerado', _refrigerado, (v) => setState(() => _refrigerado = v),
+                          icono: Icons.ac_unit),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _Seccion(
+            icono: Icons.schedule_outlined,
+            titulo: 'La entrega',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _FormFieldLabel('Prioridad'),
+                const SizedBox(height: 6),
+                _opciones(
+                  valor: _prioridad,
+                  opciones: _prioridades,
+                  onChanged: (v) => setState(() => _prioridad = v),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _dropdownField(
+                        label: 'Zona de destino',
+                        value: _zonaDestino,
+                        options: _zonas,
+                        onChanged: (v) => setState(() => _zonaDestino = v ?? 'centro'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _dropdownField(
+                        label: 'Hora de salida',
+                        value: _horaSalida,
+                        options: _horas,
+                        onChanged: (v) => setState(() => _horaSalida = v ?? '${DateTime.now().hour}'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const _FormFieldLabel('Tráfico'),
+                const SizedBox(height: 6),
+                _opciones(
+                  valor: _trafico,
+                  opciones: _traficos,
+                  onChanged: (v) => setState(() => _trafico = v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          _Seccion(
+            icono: Icons.memory,
+            titulo: 'Cómo se calcula',
+            subtitulo: 'Opcional: deja los valores por defecto si no sabes cuál elegir.',
+            child: Row(
+              children: [
+                Expanded(
+                  child: _dropdownField(
+                    label: 'Clima',
+                    value: _clima,
+                    options: _climas,
+                    onChanged: (v) => setState(() => _clima = v ?? 'auto'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _dropdownField(
+                    label: 'Modelo',
+                    value: _modelo,
+                    options: _modelos,
+                    onChanged: (v) => setState(() => _modelo = v ?? 'arbol'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _dropdownField(
+                    label: 'Motor de ruta',
+                    value: _motor,
+                    options: _motores,
+                    onChanged: (v) => setState(() => _motor = v ?? 'ors'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final mapa = Padding(
+      padding: EdgeInsets.fromLTRB(dosColumnas ? 12 : 24, 4, 24, dosColumnas ? 20 : 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.place_outlined, size: 18, color: Tema.azul),
+              const SizedBox(width: 8),
+              const Text('¿A dónde va?', style: Tema.tituloTarjeta),
+              const Spacer(),
+              if (_destino != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Tema.bienFondo, borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    '${_destino!.latitude.toStringAsFixed(5)}, ${_destino!.longitude.toStringAsFixed(5)}',
+                    style: const TextStyle(color: Tema.bien, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _destino == null
+                ? 'Haz clic en el mapa para marcar el destino.'
+                : 'Destino marcado. Haz clic en otro punto para cambiarlo.',
+            style: Tema.etiqueta,
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Tema.radio),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(color: _destino == null ? Tema.borde : Tema.bien, width: 2),
+                  borderRadius: BorderRadius.circular(Tema.radio),
+                ),
+                child: LeafletDestinationPicker(
+                  initialCenter: _mapCenter,
+                  onSelected: (destination) => setState(() {
+                    _destino = destination;
+                    _error = null;
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return PopScope(
       canPop: !_submitting,
       child: Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: Tema.fondo,
         insetPadding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: math.min(screenSize.width - 32, 760),
-          height: math.min(screenSize.height - 32, 900),
+          width: ancho,
+          height: alto,
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 10),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Nuevo pedido',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: const Color(0xFF171D3C),
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final formWidth = constraints.maxWidth - 48;
-                      final pairWidth = formWidth < 480
-                          ? formWidth
-                          : (formWidth - 16) / 2;
-                      final tripleWidth = formWidth < 480
-                          ? (formWidth - 12) / 2
-                          : (formWidth - 32) / 3;
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(24, 4, 24, 20),
-                        children: [
-                          const Text(
-                            'Datos del paquete',
-                            style: TextStyle(
-                              color: Color(0xFF20284A),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 16,
-                            runSpacing: 12,
-                            children: [
-                              SizedBox(
-                                width: pairWidth,
-                                child: _numberField(
-                                  label: 'Peso (kg)',
-                                  controller: _peso,
-                                  maximum: 1000,
-                                ),
-                              ),
-                              SizedBox(
-                                width: pairWidth,
-                                child: _numberField(
-                                  label: 'Valor declarado (MXN)',
-                                  controller: _valorDeclarado,
-                                  maximum: 10000000,
-                                  allowZero: true,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 12,
-                            children: [
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _numberField(
-                                  label: 'Largo (cm)',
-                                  controller: _largo,
-                                  maximum: 500,
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _numberField(
-                                  label: 'Ancho (cm)',
-                                  controller: _ancho,
-                                  maximum: 500,
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _numberField(
-                                  label: 'Alto (cm)',
-                                  controller: _alto,
-                                  maximum: 500,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Hora de salida: se usará la hora local del sistema al crear el pedido.',
-                            style: const TextStyle(
-                              color: Color(0xFF20284A),
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 18,
-                            runSpacing: 4,
-                            children: [
-                              _flagCheckbox(
-                                'Frágil',
-                                _fragil,
-                                (value) => setState(() => _fragil = value),
-                              ),
-                              _flagCheckbox(
-                                'Refrigerado',
-                                _refrigerado,
-                                (value) => setState(() => _refrigerado = value),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 10,
-                            children: [
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Prioridad',
-                                  value: _prioridad,
-                                  options: _prioridades,
-                                  onChanged: (value) => setState(
-                                    () => _prioridad = value ?? 'normal',
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Zona destino',
-                                  value: _zonaDestino,
-                                  options: _zonas,
-                                  onChanged: (value) => setState(
-                                    () => _zonaDestino = value ?? 'centro',
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Tráfico',
-                                  value: _trafico,
-                                  options: _traficos,
-                                  onChanged: (value) => setState(
-                                    () => _trafico = value ?? 'medio',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 14,
-                            runSpacing: 10,
-                            children: [
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Clima',
-                                  value: _clima,
-                                  options: _climas,
-                                  onChanged: (value) =>
-                                      setState(() => _clima = value ?? 'auto'),
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Modelo',
-                                  value: _modelo,
-                                  options: _modelos,
-                                  onChanged: (value) => setState(
-                                    () => _modelo = value ?? 'arbol',
-                                  ),
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Motor',
-                                  value: _motor,
-                                  options: _motores,
-                                  onChanged: (value) =>
-                                      setState(() => _motor = value ?? 'ors'),
-                                ),
-                              ),
-                              SizedBox(
-                                width: tripleWidth,
-                                child: _dropdownField(
-                                  label: 'Hora de salida',
-                                  value: _horaSalida,
-                                  options: _horas,
-                                  onChanged: (value) => setState(
-                                    () => _horaSalida =
-                                        value ?? '${DateTime.now().hour}',
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 24),
-                          const Text(
-                            'Selecciona el destino en el mapa',
-                            style: TextStyle(
-                              color: Color(0xFF20284A),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Haz clic en el mapa para colocar el marcador; '
-                            'puedes arrastrarlo para ajustar la ubicación.',
-                            style: TextStyle(
-                              color: Color(0xFF20284A),
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(2),
-                            child: SizedBox(
-                              height: 292,
-                              child: LeafletDestinationPicker(
-                                initialCenter: _mapCenter,
-                                onSelected: (destination) {
-                                  setState(() {
-                                    _destino = destination;
-                                    _error = null;
-                                  });
-                                },
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            _destino == null
-                                ? 'Destino aún no seleccionado'
-                                : 'Destino: ${_destino!.latitude.toStringAsFixed(6)}, '
-                                      '${_destino!.longitude.toStringAsFixed(6)}',
-                            style: TextStyle(
-                              color: _destino == null
-                                  ? const Color(0xFF687494)
-                                  : const Color(0xFF087A50),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (_error != null) ...[
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFE3DF),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                _error!,
-                                style: const TextStyle(
-                                  color: Color(0xFFC63827),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 24, 16),
+              // Encabezado
+              Container(
+                color: Tema.tarjeta,
+                padding: const EdgeInsets.fromLTRB(24, 18, 12, 16),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(
-                      onPressed: _submitting
-                          ? null
-                          : () => Navigator.of(context).pop(),
-                      style: TextButton.styleFrom(
-                        foregroundColor: const Color(0xFF20284A),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 15,
-                        ),
-                        side: const BorderSide(color: Color(0xFFDCE3F2)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                    const CircleAvatar(
+                      radius: 20,
+                      backgroundColor: Tema.infoFondo,
+                      child: Icon(Icons.add_box_outlined, color: Tema.azul),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Nuevo envío', style: TextStyle(color: Tema.texto, fontSize: 20, fontWeight: FontWeight.w800)),
+                          Text(
+                            'Llena los datos, marca el destino y el sistema elige el vehículo, la ruta y la tarifa.',
+                            style: Tema.cuerpo,
+                          ),
+                        ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, color: Tema.borde),
+              const SizedBox(height: 16),
+              Expanded(
+                child: dosColumnas
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(flex: 5, child: formulario),
+                          Expanded(flex: 6, child: mapa),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          SizedBox(height: 300, child: mapa),
+                          Expanded(child: formulario),
+                        ],
+                      ),
+              ),
+              // Pie: error y botones
+              Container(
+                color: Tema.tarjeta,
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _error == null
+                          ? const SizedBox.shrink()
+                          : Row(
+                              children: [
+                                const Icon(Icons.error_outline, color: Tema.mal, size: 18),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(_error!, style: const TextStyle(color: Tema.mal, fontSize: 13)),
+                                ),
+                              ],
+                            ),
+                    ),
+                    TextButton(
+                      onPressed: _submitting ? null : () => Navigator.of(context).pop(),
                       child: const Text('Cancelar'),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     FilledButton.icon(
                       onPressed: _submitting ? null : _submit,
                       icon: _submitting
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                             )
-                          : const Icon(Icons.add),
-                      label: Text(
-                        _submitting ? 'Creando pedido...' : 'Crear pedido',
-                      ),
+                          : const Icon(Icons.send_outlined, size: 18),
+                      label: Text(_submitting ? 'Calculando…' : 'Crear envío'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: AdminLayout.blue,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 22,
-                          vertical: 15,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
                       ),
                     ),
                   ],
@@ -1454,6 +1434,27 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Opciones cortas (prioridad, tráfico) como botones segmentados en vez de una lista.
+  Widget _opciones({
+    required String valor,
+    required List<String> opciones,
+    required ValueChanged<String> onChanged,
+  }) {
+    return SegmentedButton<String>(
+      segments: [
+        for (final o in opciones) ButtonSegment(value: o, label: Text(_optionLabel(o))),
+      ],
+      selected: {valor},
+      showSelectedIcon: false,
+      onSelectionChanged: _submitting ? null : (s) => onChanged(s.first),
+      style: SegmentedButton.styleFrom(
+        backgroundColor: Tema.tarjeta,
+        selectedBackgroundColor: Tema.infoFondo,
+        selectedForegroundColor: Tema.azul,
       ),
     );
   }
