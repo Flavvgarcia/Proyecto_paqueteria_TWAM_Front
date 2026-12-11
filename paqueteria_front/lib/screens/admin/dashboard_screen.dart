@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../data/pedidos/models/dashboard_metrics.dart';
 import '../../data/pedidos/service/dashboard_metrics_service.dart';
@@ -226,12 +225,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         group: 'motor',
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: () => context.go('/envios'),
-                    icon: const Icon(Icons.list_alt),
-                    label: const Text('Ver envíos'),
                   ),
                 ],
               ),

@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+import 'core/api_client.dart';
 import 'routes/app_routes.dart'; // Importar el router
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: '.env');
+  ApiClient.validateConfiguration();
   runApp(const PaqueteriaApp());
 }
 

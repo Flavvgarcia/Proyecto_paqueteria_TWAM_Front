@@ -9,6 +9,7 @@ import '../screens/admin/flota_screen.dart';
 import '../screens/admin/pedido_detalle_screen.dart';
 import '../screens/repartidor/pedidos_screen.dart';
 import '../screens/repartidor/ruta_repartidor_screen.dart';
+import '../widgets/admin_assistant_shell.dart';
 
 // Creamos una instancia global de GoRouter
 final GoRouter appRouter = GoRouter(
@@ -43,16 +44,34 @@ final GoRouter appRouter = GoRouter(
         initialMotor: state.uri.queryParameters['motor'] ?? 'dijkstra',
       ),
     ),
-    GoRoute(
-      path: '/dashboard',
-      builder: (context, state) => const DashboardScreen(),
-    ),
-    GoRoute(path: '/envios', builder: (context, state) => const EnviosScreen()),
-    GoRoute(path: '/flota', builder: (context, state) => const FlotaScreen()),
-    GoRoute(
-      path: '/envios/:folio',
-      builder: (context, state) =>
-          PedidoDetalleScreen(folio: state.pathParameters['folio']!),
+    ShellRoute(
+      builder: (context, state, child) {
+        final pathSegments = state.uri.pathSegments;
+        final detailFolio =
+            pathSegments.length == 2 && pathSegments.first == 'envios'
+            ? pathSegments.last
+            : null;
+        return AdminAssistantShell(detailFolio: detailFolio, child: child);
+      },
+      routes: [
+        GoRoute(
+          path: '/dashboard',
+          builder: (context, state) => const DashboardScreen(),
+        ),
+        GoRoute(
+          path: '/envios',
+          builder: (context, state) => const EnviosScreen(),
+        ),
+        GoRoute(
+          path: '/flota',
+          builder: (context, state) => const FlotaScreen(),
+        ),
+        GoRoute(
+          path: '/envios/:folio',
+          builder: (context, state) =>
+              PedidoDetalleScreen(folio: state.pathParameters['folio']!),
+        ),
+      ],
     ),
   ],
 );
