@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../data/pedidos/models/dashboard_metrics.dart';
 import '../../data/pedidos/service/dashboard_metrics_service.dart';
@@ -105,7 +106,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(height: 16),
                     _ErrorBanner(message: _error!, onRetry: _loadMetrics),
                   ],
-                  const SizedBox(height: 20),
+                  // ── 1. Negocio: cuánto se vendió y cuántos pedidos ───────────────
+                  const SizedBox(height: 24),
+                  const _Seccion(
+                    titulo: 'Negocio',
+                    detalle: 'Pedidos e ingresos del periodo.',
+                  ),
+                  const SizedBox(height: 12),
                   _ResponsiveGrid(
                     children: [
                       _SummaryCard(
@@ -123,11 +130,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         icon: Icons.check_circle_outline,
                         color: const Color(0xFF137A3F),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _ResponsiveGrid(
-                    children: [
                       _IndicatorCard(
                         title: 'Ingresos estimados',
                         value: _formatCurrency(metrics.resumen.ingresosMxn),
@@ -150,13 +152,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         note: 'De registrado a entregado',
                         icon: Icons.schedule_outlined,
                       ),
-                      _IndicatorCard(
-                        title: 'Distancia promedio',
-                        value: metrics.resumen.kmPromedio == null
-                            ? '—'
-                            : '${_formatDecimal(metrics.resumen.kmPromedio!)} km',
-                        note: 'Del almacén al destino',
-                        icon: Icons.route_outlined,
+                      _StatusCard(counts: metrics.estado),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _DailyOrdersCard(
+                    days: metrics.porDia,
+                    startDate: metrics.desde,
+                    period: _selectedDays,
+                  ),
+
+                  // ── 2. Decisiones: qué eligió el modelo (y las reglas) ─────────
+                  const SizedBox(height: 28),
+                  const _Seccion(
+                    titulo: 'Decisiones del modelo',
+                    detalle:
+                        'Qué medio eligió recomendar (modelo de IA + reglas del negocio) y cuándo no se pudo.',
+                  ),
+                  const SizedBox(height: 12),
+                  _ResponsiveGrid(
+                    children: [
+                      _BreakdownCard(
+                        title: 'Medio asignado',
+                        subtitle: 'Lo que decidió el modelo (más las reglas) para cada pedido',
+                        counts: metrics.medio,
+                        group: 'medio',
+                      ),
+                      _BreakdownCard(
+                        title: 'Prioridad',
+                        subtitle: 'Normal, mismo día o express',
+                        counts: metrics.prioridad,
+                        group: 'prioridad',
+                        order: const ['normal', 'mismo_dia', 'express'],
                       ),
                       _IndicatorCard(
                         title: 'Plan B',
@@ -168,6 +195,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             '${_formatInteger(metrics.resumen.planB)} pedidos sin respuesta del modelo',
                         icon: Icons.alt_route_outlined,
                       ),
+                    ],
+                  ),
+
+                  // ── 3. Cómo se calculó: motores y fuentes de datos ─────────────
+                  const SizedBox(height: 28),
+                  _Seccion(
+                    titulo: 'Cómo se calculó',
+                    detalle:
+                        'Con qué motor salieron las rutas y de dónde vino el clima.',
+                    accion: TextButton.icon(
+                      onPressed: () => context.go('/sistema'),
+                      icon: const Icon(Icons.monitor_heart_outlined, size: 18),
+                      label: const Text('Ver Sistema'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _ResponsiveGrid(
+                    children: [
+                      _BreakdownCard(
+                        title: 'Con qué se calculó la ruta',
+                        subtitle:
+                            'Lo que de verdad se usó, no solo lo que se pidió',
+                        counts: metrics.ruta,
+                        group: 'ruta',
+                      ),
+                      _BreakdownCard(
+                        title: 'Motor de rutas elegido',
+                        subtitle: 'Motor seleccionado en el formulario',
+                        counts: metrics.motorElegido,
+                        group: 'motor',
+                      ),
+                      _BreakdownCard(
+                        title: 'De dónde vino el clima',
+                        subtitle:
+                            'Open-Meteo, escrito a mano o supuesto porque el servicio no respondió',
+                        counts: metrics.climaFuente,
+                        group: 'clima_fuente',
+                      ),
+                      _BreakdownCard(
+                        title: 'Clima a la hora de salida',
+                        subtitle: 'Categoría con la que decidió el modelo',
+                        counts: metrics.clima,
+                        group: 'clima',
+                        order: const ['despejado', 'lluvia', 'viento_fuerte'],
+                      ),
+                    ],
+                  ),
+
+                  // ── 4. Flota ───────────────────────────────────────────────────
+                  const SizedBox(height: 28),
+                  const _Seccion(
+                    titulo: 'Flota',
+                    detalle: 'Vehículos y cuántos pedidos junta cada uno.',
+                  ),
+                  const SizedBox(height: 12),
+                  _ResponsiveGrid(
+                    children: [
+                      _FleetCard(fleet: metrics.flota),
                       _IndicatorCard(
                         title: 'Consolidación',
                         value: metrics.flota?.pedidosPorVehiculo == null
@@ -178,51 +263,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         note: 'Pedidos por vehículo en uso (ahora)',
                         icon: Icons.inventory_2_outlined,
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  _DailyOrdersCard(
-                    days: metrics.porDia,
-                    startDate: metrics.desde,
-                    period: _selectedDays,
-                  ),
-                  const SizedBox(height: 16),
-                  _ResponsiveGrid(
-                    children: [
-                      _StatusCard(counts: metrics.estado),
-                      _FleetCard(fleet: metrics.flota),
-                      _BreakdownCard(
-                        title: 'Medio asignado',
-                        subtitle: 'Lo que decidió el modelo (más las reglas) para cada pedido',
-                        counts: metrics.medio,
-                        group: 'medio',
-                      ),
-                      _BreakdownCard(
-                        title: 'Con qué se calculó la ruta',
-                        subtitle:
-                            'Lo que de verdad se usó, no solo lo que se pidió',
-                        counts: metrics.ruta,
-                        group: 'ruta',
-                      ),
-                      _BreakdownCard(
-                        title: 'Clima a la hora de salida',
-                        subtitle: _climateSubtitle(metrics.climaFuente),
-                        counts: metrics.clima,
-                        group: 'clima',
-                        order: const ['despejado', 'lluvia', 'viento_fuerte'],
-                      ),
-                      _BreakdownCard(
-                        title: 'Prioridad',
-                        subtitle: 'Normal, mismo día o express',
-                        counts: metrics.prioridad,
-                        group: 'prioridad',
-                        order: const ['normal', 'mismo_dia', 'express'],
-                      ),
-                      _BreakdownCard(
-                        title: 'Motor de rutas elegido',
-                        subtitle: 'Motor seleccionado en el formulario',
-                        counts: metrics.motorElegido,
-                        group: 'motor',
+                      _IndicatorCard(
+                        title: 'Distancia promedio',
+                        value: metrics.resumen.kmPromedio == null
+                            ? '—'
+                            : '${_formatDecimal(metrics.resumen.kmPromedio!)} km',
+                        note: 'Del almacén al destino',
+                        icon: Icons.route_outlined,
                       ),
                     ],
                   ),
@@ -300,18 +347,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ],
     );
   }
-
-  String _climateSubtitle(Map<String, int> sources) {
-    if (sources.isEmpty) return 'Categoría con la que decidió el modelo';
-    final sourceText = sources.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-    final details = sourceText
-        .map(
-          (entry) => '${_labelFor('clima_fuente', entry.key)} ${entry.value}',
-        )
-        .join(' · ');
-    return 'Categoría con la que decidió el modelo · Origen: $details';
-  }
 }
 
 class _InitialError extends StatelessWidget {
@@ -368,6 +403,42 @@ class _ErrorBanner extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Título de cada sección del dashboard (negocio, decisiones, cómo se calculó, flota).
+class _Seccion extends StatelessWidget {
+  const _Seccion({required this.titulo, required this.detalle, this.accion});
+
+  final String titulo;
+  final String detalle;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                titulo,
+                style: const TextStyle(
+                  color: Color(0xFF171D3C),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(detalle, style: const TextStyle(color: Color(0xFF687494), fontSize: 13)),
+            ],
+          ),
+        ),
+        if (accion != null) accion!,
+      ],
+    );
+  }
 }
 
 class _ResponsiveGrid extends StatelessWidget {

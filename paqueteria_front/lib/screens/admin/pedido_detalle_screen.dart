@@ -612,7 +612,7 @@ class _TarjetaClima extends StatelessWidget {
     'nublado' => Icons.cloud_outlined,
     'lluvia' => Icons.umbrella_outlined,
     'tormenta' => Icons.thunderstorm_outlined,
-    'viento' => Icons.air,
+    'viento' || 'viento_fuerte' => Icons.air,
     _ => Icons.thermostat,
   };
 }
