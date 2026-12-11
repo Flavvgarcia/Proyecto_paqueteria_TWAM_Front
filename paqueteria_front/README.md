@@ -88,6 +88,25 @@ con este diseño:
 3. **Cómo se calculó:** los pasos que hizo el backend al crear el pedido, con el servicio y los
    milisegundos de cada uno, más el X-Request-ID y la Idempotency-Key (se pueden copiar).
 
+Las demás pantallas siguen la misma idea:
+
+- **Repartidor:** el mapa arriba, la parada actual con una sola acción grande, y al final
+  "Cómo se calculó esta ruta" (motor real del tramo, orden de paradas con 2-opt y el selector
+  para probar Dijkstra u ORS).
+- **Cliente:** "Mis pedidos" abre el **seguimiento** de cada pedido (`/seguimiento/<folio>`):
+  dónde va, cuándo llega, el mapa, por qué va en ese medio en una frase y lo que paga.
+- **Sistema** (solo admin, `/sistema`): salud de los 7 servicios con su tiempo de respuesta,
+  comparador de Dijkstra contra ORS, buscador por X-Request-ID y gestión de usuarios
+  (alta de repartidores, restablecer contraseñas, desactivar cuentas).
+- **Dashboard:** en cuatro secciones: negocio, decisiones del modelo, cómo se calculó y flota.
+- **Asistente:** debajo de cada respuesta dice qué intención entendió y con qué confianza.
+
+### Mapa en todas las plataformas
+
+En web se usa Leaflet (`leaflet_map_web.dart`). En Android, iOS y escritorio se usa
+[flutter_map](https://pub.dev/packages/flutter_map) con mosaicos de OpenStreetMap
+(`mapa_nativo.dart`). Después de jalar estos cambios corre `flutter pub get`.
+
 Los colores y estilos viven en `lib/core/tema.dart`, y las piezas reutilizables en
 `lib/widgets/comunes/` (`ChipFuente`, `LineaDeEstado`, `TarjetaDecision`, `TrazaPanel`).
 
