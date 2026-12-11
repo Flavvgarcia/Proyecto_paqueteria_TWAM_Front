@@ -74,6 +74,23 @@ backend con `ADMIN_EMAIL`/`ADMIN_PASSWORD` de su `.env` (o con
 repartidores. Las rutas están protegidas en `lib/routes/app_routes.dart`: si
 alguien escribe una URL que no le toca, lo manda a su pantalla de inicio.
 
+## Rediseño: información en tres capas
+
+Cada pantalla responde primero **qué pasó**, después **por qué** y al final **cómo se calculó**.
+El detalle del pedido (`lib/screens/admin/pedido_detalle_screen.dart`) es la primera pantalla
+con este diseño:
+
+1. **Estado:** línea de tiempo con hora y quién hizo cada cambio, vehículo y número de parada.
+2. **Por qué así:** cuatro tarjetas iguales (medio, ruta, clima y tarifa). Cada cifra lleva un
+   chip con su fuente (ORS, Dijkstra, estimado, Open-Meteo, supuesto, manual); los respaldos se
+   pintan en color de aviso. La tarjeta de medio muestra el ranking del modelo y qué medios
+   descartaron las reglas del negocio.
+3. **Cómo se calculó:** los pasos que hizo el backend al crear el pedido, con el servicio y los
+   milisegundos de cada uno, más el X-Request-ID y la Idempotency-Key (se pueden copiar).
+
+Los colores y estilos viven en `lib/core/tema.dart`, y las piezas reutilizables en
+`lib/widgets/comunes/` (`ChipFuente`, `LineaDeEstado`, `TarjetaDecision`, `TrazaPanel`).
+
 ## Pruebas
 
 Ejecuta las pruebas desde `paqueteria_front`:
