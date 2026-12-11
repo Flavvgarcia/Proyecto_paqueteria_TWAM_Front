@@ -135,6 +135,13 @@ class _AdminSidebar extends StatelessWidget {
             selected: currentRoute == '/flota',
             onTap: () => onNavigate('/flota'),
           ),
+          const SizedBox(height: 8),
+          _SidebarItem(
+            icon: Icons.monitor_heart_outlined,
+            label: 'Sistema',
+            selected: currentRoute == '/sistema',
+            onTap: () => onNavigate('/sistema'),
+          ),
           const Spacer(),
           Row(
             children: [
