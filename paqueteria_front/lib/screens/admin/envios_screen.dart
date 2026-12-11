@@ -127,15 +127,8 @@ class _EnviosScreenState extends State<EnviosScreen> {
   }
 
   Future<void> _crearPedido() async {
-    final creado = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _PedidoCreateDialog(
-        onSubmit: (request, idempotencyKey) =>
-            _service.crear(request, idempotencyKey: idempotencyKey),
-      ),
-    );
-    if (creado != true) return;
+    final creado = await mostrarNuevoPedido(context, _service);
+    if (!creado) return;
 
     await _cargarPedidos();
     if (mounted) {
@@ -651,6 +644,20 @@ class _FormFieldLabel extends StatelessWidget {
   }
 }
 
+/// Abre el formulario de nuevo pedido. Lo usan el admin (Envíos) y el cliente (Mis pedidos).
+/// Regresa true si se creó el pedido.
+Future<bool> mostrarNuevoPedido(BuildContext context, PedidoService service) async {
+  final creado = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _PedidoCreateDialog(
+      onSubmit: (request, idempotencyKey) =>
+          service.crear(request, idempotencyKey: idempotencyKey),
+    ),
+  );
+  return creado == true;
+}
+
 class _PedidoCreateDialog extends StatefulWidget {
   const _PedidoCreateDialog({required this.onSubmit});
 
@@ -679,6 +686,9 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
   String _clima = 'auto';
   String _modelo = 'arbol';
   String _motor = 'ors';
+  // A qué hora sale el paquete (0-23). Cambia el clima que se consulta y si el dron puede
+  // volar (de noche no). Por defecto, la hora actual.
+  String _horaSalida = '${DateTime.now().hour}';
   CoordenadaPedido? _destino;
   bool _submitting = false;
   String? _error;
@@ -695,6 +705,7 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
   static const _climas = ['auto', 'despejado', 'lluvia', 'viento_fuerte'];
   static const _modelos = ['arbol', 'bosque', 'red'];
   static const _motores = ['ors', 'dijkstra'];
+  static final _horas = List.generate(24, (hora) => '$hora');
 
   @override
   void dispose() {
@@ -766,7 +777,7 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
       anchoCm: double.parse(_ancho.text.trim()),
       altoCm: double.parse(_alto.text.trim()),
       valorDeclaradoMxn: double.parse(_valorDeclarado.text.trim()),
-      horaSalida: DateTime.now().hour,
+      horaSalida: int.parse(_horaSalida),
       fragil: _fragil,
       refrigerado: _refrigerado,
       prioridad: _prioridad,
@@ -956,7 +967,8 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
       case 'dijkstra':
         return 'Dijkstra';
       default:
-        return value;
+        final hora = int.tryParse(value);
+        return hora != null ? '${hora.toString().padLeft(2, '0')}:00' : value;
     }
   }
 
@@ -1164,6 +1176,18 @@ class _PedidoCreateDialogState extends State<_PedidoCreateDialog> {
                                   options: _motores,
                                   onChanged: (value) =>
                                       setState(() => _motor = value ?? 'ors'),
+                                ),
+                              ),
+                              SizedBox(
+                                width: tripleWidth,
+                                child: _dropdownField(
+                                  label: 'Hora de salida',
+                                  value: _horaSalida,
+                                  options: _horas,
+                                  onChanged: (value) => setState(
+                                    () => _horaSalida =
+                                        value ?? '${DateTime.now().hour}',
+                                  ),
                                 ),
                               ),
                             ],
