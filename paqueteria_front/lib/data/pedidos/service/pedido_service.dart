@@ -22,6 +22,9 @@ class PedidoService {
   Future<void> actualizarEstado(String folio, String estado) =>
       _repository.updateEstado(folio, estado);
 
+  /// Admin: buscarle vehículo ya a un pedido que espera en la cola.
+  Future<void> asignarVehiculo(String folio) => _repository.asignarVehiculo(folio);
+
   /// Regresa el folio del pedido creado.
   Future<String?> crear(
     PedidoCreateRequest request, {

@@ -21,6 +21,7 @@ class PedidoDetalle {
     this.distanciaKm,
     this.distanciaFuente,
     this.paquete,
+    this.enEspera,
   });
 
   final String folio;
@@ -58,6 +59,12 @@ class PedidoDetalle {
 
   /// Lo que se mandó: peso, medidas, frágil, refrigerado, valor, zona, tráfico, hora.
   final PaquetePedido? paquete;
+
+  /// Si espera vehículo: su lugar en la cola (entre los que esperan el mismo medio).
+  final LugarEnCola? enEspera;
+
+  /// Registrado y sin vehículo: está en la cola de espera.
+  bool get esperaVehiculo => estado == 'registrado' && vehiculo == null;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -123,6 +130,7 @@ class PedidoDetalle {
       paquete: json['paquete'] is Map
           ? PaquetePedido.fromJson(Map<String, dynamic>.from(json['paquete'] as Map))
           : null,
+      enEspera: LugarEnCola.tryParse(json['en_espera']),
     );
   }
 }
@@ -162,6 +170,24 @@ class ClimaPedido {
       fuente: _stringValue(json['fuente']),
       hora: _firstString([json['hora']]),
       aviso: _firstString([json['aviso']]),
+    );
+  }
+}
+
+/// Lugar de un pedido en la cola de espera: "2 de 5 que esperan camioneta".
+class LugarEnCola {
+  const LugarEnCola({required this.posicion, required this.de, required this.medio});
+
+  final int posicion;
+  final int de;
+  final String medio;
+
+  static LugarEnCola? tryParse(Object? json) {
+    if (json is! Map || json['posicion'] is! num) return null;
+    return LugarEnCola(
+      posicion: (json['posicion'] as num).toInt(),
+      de: json['de'] is num ? (json['de'] as num).toInt() : 0,
+      medio: json['medio'] is String ? json['medio'] as String : '',
     );
   }
 }

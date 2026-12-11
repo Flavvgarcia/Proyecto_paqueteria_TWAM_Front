@@ -79,6 +79,11 @@ class PedidoRepository {
     return folio is String ? folio : null;
   }
 
+  /// Admin: buscarle vehículo ya a un pedido de la cola de espera.
+  Future<void> asignarVehiculo(String folio) async {
+    await _client.post('$_path/${Uri.encodeComponent(folio)}/asignar');
+  }
+
   Future<void> updateEstado(String folio, String estado) async {
     await _client.patch(
       '$_path/${Uri.encodeComponent(folio)}',
