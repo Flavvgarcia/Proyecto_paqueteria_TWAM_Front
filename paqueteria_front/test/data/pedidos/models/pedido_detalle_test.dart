@@ -77,6 +77,63 @@ void main() {
     expect(pedido.historial.last.por, 'María (repartidor)');
   });
 
+  test('reads the backend trace, model decision and request ids', () {
+    final pedido = PedidoDetalle.fromJson({
+      'folio': 'LL-9',
+      'estado': 'registrado',
+      'medio': 'moto',
+      'distancia_km': 3.1,
+      'distancia_fuente': 'dijkstra',
+      'traza': [
+        {'texto': 'gateway recibió la petición', 'servicio': 'gateway', 'ms': 0, 'hora': '14:52:03'},
+        {'texto': 'rutas calculó el plan: 13 min (dijkstra)', 'servicio': 'rutas', 'ms': 115},
+        'basura que se ignora',
+      ],
+      'decision': {
+        'modelo': 'arbol',
+        'ranking': [
+          {'medio': 'dron', 'confianza': 0.7},
+          {'medio': 'moto', 'confianza': 0.2},
+          {'medio': 'camioneta', 'confianza': 0.1},
+        ],
+        'preferido_por_modelo': 'dron',
+        'corregido_por_reglas': true,
+        'alternativas': ['moto', 'camioneta'],
+      },
+      'peticion': {'id': '7fa4b6815dd04f4b', 'idempotency_key': null},
+      'parada': {'orden': 2, 'total': 3, 'km_acumulado': 5.2, 'min_acumulado': 21},
+      'plan': {'fuente': 'dijkstra', 'aviso': 'ORS no respondió', 'km': 3.1, 'minutos': 13},
+      'clima_info': {
+        'fuente': 'open-meteo',
+        'hora': '2026-12-11T14:00',
+        'detalle': {'lluvia_mm': 0.4},
+      },
+    });
+
+    expect(pedido.traza, hasLength(2));
+    expect(pedido.traza.last.servicio, 'rutas');
+    expect(pedido.traza.last.ms, 115);
+    expect(pedido.decision?.descartados, ['dron']);
+    expect(pedido.decision?.corregidoPorReglas, isTrue);
+    expect(pedido.peticion?.id, '7fa4b6815dd04f4b');
+    expect(pedido.peticion?.idempotencyKey, isNull);
+    expect(pedido.parada?.orden, 2);
+    expect(pedido.parada?.minAcumulado, 21);
+    expect(pedido.plan?.fuente, 'dijkstra');
+    expect(pedido.plan?.aviso, 'ORS no respondió');
+    expect(pedido.climaInfo?.hora, '2026-12-11T14:00');
+    expect(pedido.climaInfo?.lluviaMm, 0.4);
+    expect(pedido.distanciaFuente, 'dijkstra');
+  });
+
+  test('older orders without trace or decision still parse', () {
+    final pedido = PedidoDetalle.fromJson({'folio': 'VIEJO', 'estado': 'entregado'});
+    expect(pedido.traza, isEmpty);
+    expect(pedido.decision, isNull);
+    expect(pedido.peticion, isNull);
+    expect(pedido.parada, isNull);
+  });
+
   test('route is unavailable when either endpoint is missing', () {
     final plan = PlanPedido.fromJson({
       'origen': {'lat': 19.7, 'lng': -101.1},
