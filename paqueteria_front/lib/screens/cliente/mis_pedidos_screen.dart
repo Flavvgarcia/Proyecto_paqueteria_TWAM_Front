@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/sesion.dart';
+import '../../core/tema.dart';
 import '../../data/auth/service/auth_service.dart';
 import '../../data/pedidos/models/pedido.dart';
 import '../../data/pedidos/service/pedido_service.dart';
@@ -158,10 +159,7 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
                           else if (_error != null)
                             _Aviso(texto: _error!, onRetry: _cargar)
                           else if (_pedidos.isEmpty)
-                            const _Aviso(
-                              texto:
-                                  'Todavía no tienes pedidos. Crea tu primer envío.',
-                            )
+                            _Bienvenida(onNuevo: _nuevo)
                           else
                             for (final pedido in _pedidos)
                               Padding(
@@ -356,6 +354,106 @@ class _Aviso extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Lo que ve un cliente nuevo: cómo funciona Llevo en cuatro pasos y un botón para empezar.
+class _Bienvenida extends StatelessWidget {
+  const _Bienvenida({required this.onNuevo});
+
+  final VoidCallback onNuevo;
+
+  static const _pasos = [
+    (Icons.add_box_outlined, 'Crea tu envío', 'Dinos qué mandas y marca en el mapa a dónde va.'),
+    (Icons.alt_route, 'Calculamos todo', 'Elegimos el vehículo, la ruta más corta y revisamos el clima.'),
+    (Icons.local_shipping_outlined, 'Lo llevamos', 'Sigue tu paquete paso a paso hasta su destino.'),
+    (Icons.receipt_long_outlined, 'Pagas lo justo', 'Ves la tarifa desglosada antes de que salga.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Tema.marino, Tema.azul],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(Tema.radio + 4),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Bienvenido a Llevo',
+                style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Mandar un paquete en Morelia, sin complicarte.',
+                style: TextStyle(color: Color(0xFFDCE5F2), fontSize: 15),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: onNuevo,
+                icon: const Icon(Icons.add),
+                label: const Text('Crear mi primer envío'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Tema.azul,
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columnas = constraints.maxWidth >= 680 ? 4 : 2;
+            final ancho = (constraints.maxWidth - 12 * (columnas - 1)) / columnas;
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (var i = 0; i < _pasos.length; i++)
+                  SizedBox(
+                    width: ancho,
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: Tema.cajaTarjeta(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 18,
+                                backgroundColor: Tema.infoFondo,
+                                child: Icon(_pasos[i].$1, size: 18, color: Tema.azul),
+                              ),
+                              const Spacer(),
+                              Text('${i + 1}', style: const TextStyle(color: Tema.borde, fontSize: 28, fontWeight: FontWeight.w900)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(_pasos[i].$2, style: Tema.tituloTarjeta),
+                          const SizedBox(height: 4),
+                          Text(_pasos[i].$3, style: Tema.cuerpo),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
