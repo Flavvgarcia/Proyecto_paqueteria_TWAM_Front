@@ -152,6 +152,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         note: 'De registrado a entregado',
                         icon: Icons.schedule_outlined,
                       ),
+                      _IndicatorCard(
+                        title: 'Distancia promedio',
+                        value: metrics.resumen.kmPromedio == null
+                            ? '—'
+                            : '${_formatDecimal(metrics.resumen.kmPromedio!)} km',
+                        note: 'Del almacén al destino',
+                        icon: Icons.route_outlined,
+                      ),
                       _StatusCard(counts: metrics.estado),
                     ],
                   ),
@@ -243,35 +251,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
 
-                  // ── 4. Flota ───────────────────────────────────────────────────
-                  const SizedBox(height: 28),
-                  const _Seccion(
-                    titulo: 'Flota',
-                    detalle: 'Vehículos y cuántos pedidos junta cada uno.',
-                  ),
-                  const SizedBox(height: 12),
-                  _ResponsiveGrid(
-                    children: [
-                      _FleetCard(fleet: metrics.flota),
-                      _IndicatorCard(
-                        title: 'Consolidación',
-                        value: metrics.flota?.pedidosPorVehiculo == null
-                            ? '—'
-                            : _formatDecimal(
-                                metrics.flota!.pedidosPorVehiculo!,
-                              ),
-                        note: 'Pedidos por vehículo en uso (ahora)',
-                        icon: Icons.inventory_2_outlined,
-                      ),
-                      _IndicatorCard(
-                        title: 'Distancia promedio',
-                        value: metrics.resumen.kmPromedio == null
-                            ? '—'
-                            : '${_formatDecimal(metrics.resumen.kmPromedio!)} km',
-                        note: 'Del almacén al destino',
-                        icon: Icons.route_outlined,
-                      ),
-                    ],
+                  // La flota (vehículos por tipo, consolidación) vive ahora en la pestaña Flota.
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => context.go('/flota'),
+                      icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                      label: const Text('Ver la flota: vehículos libres, en ruta y consolidación'),
+                    ),
                   ),
                 ],
               ),
@@ -827,94 +815,6 @@ class _StatusCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-class _FleetCard extends StatelessWidget {
-  const _FleetCard({required this.fleet});
-
-  final DashboardFleet? fleet;
-
-  static const _types = <(String, String)>[
-    ('bicicleta', 'Bicicletas'),
-    ('moto', 'Motos'),
-    ('camioneta', 'Camionetas'),
-    ('dron', 'Drones'),
-  ];
-
-  @override
-  Widget build(BuildContext context) => _DashboardCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _CardHeading(
-          title: 'Flota ahora',
-          subtitle: fleet?.pedidosPorVehiculo == null
-              ? 'Vehículos ocupados (cargando o en ruta) de cada tipo'
-              : 'Vehículos ocupados · ${_formatDecimal(fleet!.pedidosPorVehiculo!)} '
-                    'pedidos por vehículo en uso',
-        ),
-        const SizedBox(height: 14),
-        if (fleet == null)
-          const _EmptyMessage(
-            message: 'Flota no respondió: sin datos de vehículos.',
-          )
-        else
-          for (final type in _types)
-            if (fleet!.porTipo[type.$1] case final metrics?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _FleetTypeRow(label: type.$2, metrics: metrics),
-              ),
-      ],
-    ),
-  );
-}
-
-class _FleetTypeRow extends StatelessWidget {
-  const _FleetTypeRow({required this.label, required this.metrics});
-
-  final String label;
-  final FleetTypeMetrics metrics;
-
-  @override
-  Widget build(BuildContext context) {
-    final occupied = metrics.apartado + metrics.enRuta;
-    final fraction = metrics.total == 0
-        ? 0.0
-        : (occupied / metrics.total).clamp(0.0, 1.0);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(label)),
-            Text(
-              '$occupied de ${metrics.total} ocupados',
-              style: const TextStyle(color: Color(0xFF687494), fontSize: 12),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            value: fraction,
-            minHeight: 8,
-            backgroundColor: const Color(0xFFCCE3FD),
-            color: fraction >= .8 ? const Color(0xFFF2A600) : AdminLayout.blue,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${metrics.enRuta} en ruta · ${metrics.apartado} cargando · '
-          '${metrics.disponible} libres'
-          '${metrics.mantenimiento > 0 ? ' · ${metrics.mantenimiento} en mantenimiento' : ''}'
-          ' · ${_formatInteger(metrics.pedidos)} pedido(s) a bordo',
-          style: const TextStyle(color: Color(0xFF687494), fontSize: 11),
-        ),
-      ],
     );
   }
 }

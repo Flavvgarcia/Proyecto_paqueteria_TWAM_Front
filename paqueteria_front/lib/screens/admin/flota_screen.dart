@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/flota/models/flota.dart';
 import '../../data/flota/service/flota_service.dart';
+import '../../core/tema.dart';
 import '../../widgets/admin_layout.dart';
 
 class FlotaScreen extends StatefulWidget {
@@ -104,7 +105,6 @@ class _FlotaScreenState extends State<FlotaScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 760;
-          final compactTable = constraints.maxWidth < 1000;
           final flota = _flota;
           final vehiculos = flota == null
               ? const <Vehiculo>[]
@@ -146,7 +146,11 @@ class _FlotaScreenState extends State<FlotaScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                if (flota != null && flota.vehiculos.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  _ResumenFlota(flota: flota),
+                ],
+                const SizedBox(height: 22),
                 if (flota != null)
                   Wrap(
                     spacing: 10,
@@ -188,10 +192,9 @@ class _FlotaScreenState extends State<FlotaScreen> {
                     message: 'No hay vehículos en este estado',
                   )
                 else
-                  _FleetTable(
+                  _GrillaVehiculos(
                     vehiculos: vehiculos,
                     capacidades: flota.capacidad,
-                    compact: compactTable,
                   ),
                 if (!_loading && _error == null && flota != null) ...[
                   const SizedBox(height: 14),
@@ -245,145 +248,212 @@ class _FleetFilterChip extends StatelessWidget {
   }
 }
 
-class _FleetTable extends StatelessWidget {
-  const _FleetTable({
-    required this.vehiculos,
-    required this.capacidades,
-    required this.compact,
-  });
+/// Arriba de la flota: cuántos vehículos hay de cada tipo y en qué están, y cuántos pedidos
+/// junta cada vehículo en uso (la consolidación). Antes vivía al fondo del dashboard.
+class _ResumenFlota extends StatelessWidget {
+  const _ResumenFlota({required this.flota});
 
-  final List<Vehiculo> vehiculos;
-  final Map<String, CapacidadTipoVehiculo> capacidades;
-  final bool compact;
+  final Flota flota;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE1E6F2)),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: compact
-          ? Column(
-              children: [
-                for (var index = 0; index < vehiculos.length; index++) ...[
-                  _CompactVehicleRow(
-                    vehicle: vehiculos[index],
-                    capacidad:
-                        capacidades[_normalizeType(vehiculos[index].tipo)],
-                  ),
-                  if (index != vehiculos.length - 1)
-                    const Divider(height: 1, color: Color(0xFFE7EAF2)),
-                ],
-              ],
-            )
-          : Column(
-              children: [
-                const _FleetTableHeader(),
-                for (var index = 0; index < vehiculos.length; index++) ...[
-                  _FleetTableRow(
-                    vehicle: vehiculos[index],
-                    capacidad:
-                        capacidades[_normalizeType(vehiculos[index].tipo)],
-                  ),
-                  if (index != vehiculos.length - 1)
-                    const Divider(height: 1, color: Color(0xFFE7EAF2)),
-                ],
-              ],
+    final enUso = flota.vehiculos.where((v) => (v.ocupacion?.pedidos ?? v.paradas.length) > 0).toList();
+    final pedidosEnUso = enUso.fold<int>(0, (t, v) => t + (v.ocupacion?.pedidos ?? v.paradas.length));
+    final consolidacion = enUso.isEmpty ? null : pedidosEnUso / enUso.length;
+    final tipos = flota.resumen.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columnas = constraints.maxWidth >= 1100
+            ? 5
+            : constraints.maxWidth >= 700
+            ? 3
+            : 2;
+        final ancho = (constraints.maxWidth - 14 * (columnas - 1)) / columnas;
+        return Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            SizedBox(
+              width: ancho,
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: Tema.marino, borderRadius: BorderRadius.circular(Tema.radio)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Consolidación', style: TextStyle(color: Color(0xFFB7C4D8), fontSize: 12, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Text(
+                      consolidacion == null ? '—' : formatoNumero(consolidacion),
+                      style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'pedidos por vehículo en uso (${enUso.length} en uso)',
+                      style: const TextStyle(color: Color(0xFFDCE5F2), fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
             ),
+            for (final t in tipos)
+              SizedBox(width: ancho, child: _TarjetaTipo(tipo: t.key, resumen: t.value)),
+          ],
+        );
+      },
     );
   }
 }
 
-class _FleetTableHeader extends StatelessWidget {
-  const _FleetTableHeader();
+class _TarjetaTipo extends StatelessWidget {
+  const _TarjetaTipo({required this.tipo, required this.resumen});
+
+  final String tipo;
+  final ResumenTipoVehiculo resumen;
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
-      color: Color(0xFF4F5B7E),
-      fontWeight: FontWeight.w600,
-      fontSize: 12,
-    );
+    final total = resumen.total == 0 ? 1 : resumen.total;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFE7EAF2))),
-      ),
-      child: const Row(
+      padding: const EdgeInsets.all(16),
+      decoration: Tema.cajaTarjeta(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(flex: 3, child: Text('Vehículo', style: style)),
-          Expanded(flex: 2, child: Text('ID', style: style)),
-          Expanded(flex: 2, child: Text('Capacidad', style: style)),
-          Expanded(flex: 2, child: Text('Volumen', style: style)),
-          Expanded(flex: 2, child: Text('Pedidos', style: style)),
-          Expanded(flex: 2, child: Text('Estado', style: style)),
+          Row(
+            children: [
+              Icon(iconoMedio(tipo), size: 18, color: Tema.azul),
+              const SizedBox(width: 8),
+              Expanded(child: Text(nombreMedio(tipo), style: Tema.tituloTarjeta)),
+              Text('${resumen.total}', style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w800, fontSize: 18)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // Barra apilada: disponibles / apartados / en ruta / mantenimiento.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 8,
+              child: Row(
+                children: [
+                  if (resumen.disponible > 0) Expanded(flex: resumen.disponible, child: const ColoredBox(color: Tema.bien)),
+                  if (resumen.apartado > 0) Expanded(flex: resumen.apartado, child: const ColoredBox(color: Color(0xFFE0A23B))),
+                  if (resumen.enRuta > 0) Expanded(flex: resumen.enRuta, child: const ColoredBox(color: Tema.azul)),
+                  if (resumen.mantenimiento > 0) Expanded(flex: resumen.mantenimiento, child: const ColoredBox(color: Tema.textoSuave)),
+                  if (resumen.disponible + resumen.apartado + resumen.enRuta + resumen.mantenimiento == 0)
+                    Expanded(flex: total, child: const ColoredBox(color: Tema.suave)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${resumen.disponible} libres · ${resumen.apartado} apartados · ${resumen.enRuta} en ruta',
+            style: Tema.etiqueta,
+          ),
+          Text('${resumen.pedidos} pedidos a bordo', style: Tema.etiqueta),
         ],
       ),
     );
   }
 }
 
-class _FleetTableRow extends StatelessWidget {
-  const _FleetTableRow({required this.vehicle, required this.capacidad});
+/// Cada vehículo como tarjeta: qué es, en qué estado está y cuánto lleva (peso, volumen y
+/// pedidos contra su capacidad). Clic: los pedidos que lleva.
+class _GrillaVehiculos extends StatelessWidget {
+  const _GrillaVehiculos({required this.vehiculos, required this.capacidades});
+
+  final List<Vehiculo> vehiculos;
+  final Map<String, CapacidadTipoVehiculo> capacidades;
+
+  @override
+  Widget build(BuildContext context) {
+    final ordenados = [...vehiculos]..sort((a, b) => a.clave.compareTo(b.clave));
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columnas = constraints.maxWidth >= 1100
+            ? 4
+            : constraints.maxWidth >= 760
+            ? 3
+            : constraints.maxWidth >= 480
+            ? 2
+            : 1;
+        final ancho = (constraints.maxWidth - 14 * (columnas - 1)) / columnas;
+        return Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            for (final v in ordenados)
+              SizedBox(
+                width: ancho,
+                child: _TarjetaVehiculo(vehicle: v, capacidad: capacidades[_normalizeType(v.tipo)]),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _TarjetaVehiculo extends StatelessWidget {
+  const _TarjetaVehiculo({required this.vehicle, required this.capacidad});
 
   final Vehiculo vehicle;
   final CapacidadTipoVehiculo? capacidad;
 
   @override
   Widget build(BuildContext context) {
-    const textStyle = TextStyle(color: Color(0xFF20284A), fontSize: 13);
+    final o = vehicle.ocupacion;
+    final maxKg = o != null && o.maxKg > 0 ? o.maxKg : capacidad?.kg;
+    final maxL = o != null && o.maxLitros > 0 ? o.maxLitros : capacidad?.litros;
+    final maxP = o != null && o.maxPedidos > 0 ? o.maxPedidos : capacidad?.pedidos;
+    final pedidos = o?.pedidos ?? vehicle.paradas.length;
     return Material(
-      color: Colors.white,
+      color: Tema.tarjeta,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tema.radio),
+        side: const BorderSide(color: Tema.borde),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _showVehicleOrders(context, vehicle, capacidad),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          child: Row(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                flex: 3,
-                child: Row(
-                  children: [
-                    _VehicleIcon(type: vehicle.tipo),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        _vehicleLabel(vehicle.tipo),
-                        style: textStyle.copyWith(fontWeight: FontWeight.w700),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+              Row(
+                children: [
+                  _VehicleIcon(type: vehicle.tipo),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(vehicle.clave, style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w800, fontSize: 15)),
+                        Text(_vehicleLabel(vehicle.tipo), style: Tema.etiqueta),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  _VehicleStatusBadge(status: vehicle.estado),
+                ],
               ),
-              Expanded(flex: 2, child: Text(vehicle.clave, style: textStyle)),
-              Expanded(
-                flex: 2,
-                child: Text(
-                  _capacityLabel(vehicle, capacidad),
-                  style: textStyle,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: Text(_volumeLabel(vehicle, capacidad), style: textStyle),
-              ),
-              Expanded(
-                flex: 2,
-                child: Text(
-                  _ordersCapacityLabel(vehicle, capacidad),
-                  style: textStyle,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _VehicleStatusBadge(status: vehicle.estado),
-                ),
+              const SizedBox(height: 14),
+              _BarraCarga(etiqueta: 'Peso', valor: o?.kg ?? 0, maximo: maxKg, unidad: 'kg'),
+              _BarraCarga(etiqueta: 'Volumen', valor: o?.litros ?? 0, maximo: maxL, unidad: 'L'),
+              _BarraCarga(etiqueta: 'Pedidos', valor: pedidos, maximo: maxP, unidad: ''),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text(
+                    pedidos == 0 ? 'Sin pedidos' : 'Ver sus $pedidos pedidos',
+                    style: TextStyle(
+                      color: pedidos == 0 ? Tema.textoSuave : Tema.azul,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (pedidos > 0) const Icon(Icons.chevron_right, size: 16, color: Tema.azul),
+                ],
               ),
             ],
           ),
@@ -393,43 +463,45 @@ class _FleetTableRow extends StatelessWidget {
   }
 }
 
-class _CompactVehicleRow extends StatelessWidget {
-  const _CompactVehicleRow({required this.vehicle, required this.capacidad});
+class _BarraCarga extends StatelessWidget {
+  const _BarraCarga({required this.etiqueta, required this.valor, required this.maximo, required this.unidad});
 
-  final Vehiculo vehicle;
-  final CapacidadTipoVehiculo? capacidad;
+  final String etiqueta;
+  final num valor;
+  final num? maximo;
+  final String unidad;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      child: ListTile(
-        onTap: () => _showVehicleOrders(context, vehicle, capacidad),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: _VehicleIcon(type: vehicle.tipo),
-        title: Text(
-          _vehicleLabel(vehicle.tipo),
-          style: const TextStyle(
-            color: Color(0xFF20284A),
-            fontWeight: FontWeight.w700,
+    final max = maximo;
+    final fraccion = max == null || max <= 0 ? 0.0 : (valor / max).clamp(0, 1).toDouble();
+    final color = fraccion >= 0.9 ? Tema.mal : fraccion >= 0.6 ? const Color(0xFFE0A23B) : Tema.bien;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          SizedBox(width: 58, child: Text(etiqueta, style: Tema.etiqueta)),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: fraccion,
+                minHeight: 7,
+                backgroundColor: Tema.suave,
+                color: color,
+              ),
+            ),
           ),
-        ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(vehicle.clave),
-              Text(_capacityLabel(vehicle, capacidad)),
-              Text(_volumeLabel(vehicle, capacidad)),
-              Text(_ordersCapacityLabel(vehicle, capacidad)),
-              _VehicleStatusBadge(status: vehicle.estado),
-            ],
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 74,
+            child: Text(
+              max == null ? '—' : '${_formatNumber(valor)}/${_formatNumber(max)}${unidad.isEmpty ? '' : ' $unidad'}',
+              textAlign: TextAlign.right,
+              style: Tema.etiqueta,
+            ),
           ),
-        ),
-        isThreeLine: true,
+        ],
       ),
     );
   }
@@ -578,33 +650,6 @@ String _vehicleLabel(String type) {
 }
 
 String _normalizeType(String type) => type.trim().toLowerCase();
-
-String _capacityLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
-  final occupancy = vehicle.ocupacion;
-  final maxKg = occupancy != null && occupancy.maxKg > 0
-      ? occupancy.maxKg
-      : capacity?.kg;
-  if (maxKg == null) return '—';
-  return '${_formatNumber(occupancy?.kg ?? 0)}/${_formatNumber(maxKg)} kg';
-}
-
-String _volumeLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
-  final occupancy = vehicle.ocupacion;
-  final maxLiters = occupancy != null && occupancy.maxLitros > 0
-      ? occupancy.maxLitros
-      : capacity?.litros;
-  if (maxLiters == null) return '—';
-  return '${_formatNumber(occupancy?.litros ?? 0)}/${_formatNumber(maxLiters)} LTS';
-}
-
-String _ordersCapacityLabel(Vehiculo vehicle, CapacidadTipoVehiculo? capacity) {
-  final occupancy = vehicle.ocupacion;
-  final maxOrders = occupancy != null && occupancy.maxPedidos > 0
-      ? occupancy.maxPedidos
-      : capacity?.pedidos;
-  if (maxOrders == null) return '—';
-  return '${occupancy?.pedidos ?? vehicle.paradas.length}/$maxOrders pedidos';
-}
 
 String _formatNumber(num number) {
   final value = number.toDouble();
