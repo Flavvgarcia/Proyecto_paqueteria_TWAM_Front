@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/pedidos/models/pedido_detalle.dart';
-import 'leaflet_map_stub.dart'
+import 'mapa_nativo.dart'
     if (dart.library.js_interop) 'leaflet_map_web.dart'
     as platform_map;
 

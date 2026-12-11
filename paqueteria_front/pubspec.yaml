@@ -39,6 +39,9 @@ dependencies:
   flutter_dotenv: ^6.0.0
   go_router: ^18.1.0
   web: ^1.1.1
+  # Mapa fuera de web (Android, iOS, escritorio). En web se sigue usando Leaflet.
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
 
 dev_dependencies:
   flutter_test:
