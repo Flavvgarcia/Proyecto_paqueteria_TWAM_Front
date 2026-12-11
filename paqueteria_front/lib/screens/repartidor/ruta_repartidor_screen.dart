@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/sesion.dart';
 import '../../core/tema.dart';
 import '../../widgets/comunes/chip_fuente.dart';
-import '../../widgets/comunes/tarjeta_decision.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../data/repartidor/models/repartidor_ruta.dart';
@@ -211,6 +210,7 @@ class _RutaRepartidorScreenState extends State<RutaRepartidorScreen> {
                                 loading: _loading,
                                 updatingState: _updatingState,
                                 onChangeState: _changeOrderState,
+                                onRefresh: _loadRoute,
                                 motorSelector: _RouteEngineSelector(
                                   selectedMotor: _motor,
                                   onChanged: _selectMotor,
@@ -444,6 +444,7 @@ class _RouteContent extends StatelessWidget {
     required this.updatingState,
     required this.onChangeState,
     required this.motorSelector,
+    required this.onRefresh,
   });
 
   final RepartidorRuta route;
@@ -452,6 +453,7 @@ class _RouteContent extends StatelessWidget {
   final bool updatingState;
   final ValueChanged<String> onChangeState;
   final Widget motorSelector;
+  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -494,23 +496,35 @@ class _RouteContent extends StatelessWidget {
     );
     final comoSeCalculo = _ComoSeCalculoRuta(route: route, motorSelector: motorSelector);
 
-    // Rediseño: lo que el repartidor necesita primero (mapa y la parada actual con UNA
-    // acción grande) arriba; el resumen del día y el "cómo se calculó" después.
+    // Sin pedidos pendientes: no hay a dónde ir, así que nada de mapa; un cierre de ruta.
+    if (current == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _RutaCompletada(onRefresh: onRefresh),
+          const SizedBox(height: 14),
+          summaryCard,
+        ],
+      );
+    }
+
+    // Orden: cómo se calculó (franja compacta) → la parada actual con su botón → el mapa →
+    // las paradas y el resumen. Lo que el repartidor toca va arriba, sin tener que bajar.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        mapCard,
+        comoSeCalculo,
         const SizedBox(height: 14),
         if (compact) ...[
           pedidoYAccion,
+          const SizedBox(height: 14),
+          mapCard,
           const SizedBox(height: 14),
           stopsCard,
           const SizedBox(height: 14),
           summaryCard,
           const SizedBox(height: 14),
           occupancyCard,
-          const SizedBox(height: 14),
-          comoSeCalculo,
         ] else ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -521,7 +535,7 @@ class _RouteContent extends StatelessWidget {
                   children: [
                     pedidoYAccion,
                     const SizedBox(height: 14),
-                    stopsCard,
+                    mapCard,
                   ],
                 ),
               ),
@@ -530,11 +544,11 @@ class _RouteContent extends StatelessWidget {
                 flex: 4,
                 child: Column(
                   children: [
+                    stopsCard,
+                    const SizedBox(height: 14),
                     summaryCard,
                     const SizedBox(height: 14),
                     occupancyCard,
-                    const SizedBox(height: 14),
-                    comoSeCalculo,
                   ],
                 ),
               ),
@@ -546,8 +560,55 @@ class _RouteContent extends StatelessWidget {
   }
 }
 
-/// La capa "cómo se calculó" de la ruta: con qué motor salió el tramo actual (de verdad,
-/// no el que se pidió), cómo ordena flota las paradas, y el selector para probar el otro motor.
+/// Cuando ya no quedan paradas: felicitar y decir qué sigue, en lugar de un mapa vacío.
+class _RutaCompletada extends StatelessWidget {
+  const _RutaCompletada({required this.onRefresh});
+
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+      decoration: BoxDecoration(
+        color: Tema.bienFondo,
+        borderRadius: BorderRadius.circular(Tema.radio),
+        border: Border.all(color: Tema.bien.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          const CircleAvatar(
+            radius: 34,
+            backgroundColor: Tema.bien,
+            child: Icon(Icons.emoji_events_outlined, color: Colors.white, size: 34),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            '¡Felicidades, completaste tu ruta!',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Tema.texto, fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Entregaste todos los pedidos de tu vehículo. Regresa al almacén y pide que te '
+            'asignen pedidos nuevos.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Tema.textoMedio, fontSize: 14),
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton.icon(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Buscar pedidos nuevos'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Cómo se calculó" en una franja: con qué motor salió el tramo actual (de verdad, no el
+/// que se pidió), una nota del orden de paradas y el selector para probar el otro motor.
 class _ComoSeCalculoRuta extends StatelessWidget {
   const _ComoSeCalculoRuta({required this.route, required this.motorSelector});
 
@@ -558,33 +619,35 @@ class _ComoSeCalculoRuta extends StatelessWidget {
   Widget build(BuildContext context) {
     final tramo = route.tramo;
     final pedido = route.motor == 'ors' ? 'openrouteservice' : route.motor;
-    final cambio = tramo != null &&
-        tramo.fuente.isNotEmpty &&
-        tramo.fuente != pedido &&
-        tramo.fuente != 'linea_recta';
-    return TarjetaDecision(
-      titulo: 'Cómo se calculó esta ruta',
-      icono: Icons.account_tree_outlined,
-      fuente: tramo == null ? null : ChipFuente(tramo.fuente, prefijo: 'tramo con'),
-      aviso: cambio
-          ? 'Se pidió ${Fuente.de(route.motor).etiqueta}, pero el tramo salió con '
-                '${Fuente.de(tramo.fuente).etiqueta}.'
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final fuente = tramo?.fuente ?? '';
+    final cambio = fuente.isNotEmpty && fuente != pedido && fuente != 'linea_recta';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: Tema.cajaTarjeta(colorBorde: cambio ? Tema.aviso.withValues(alpha: 0.4) : null),
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (tramo != null && tramo.indicacion.isNotEmpty) ...[
-            Text(tramo.indicacion, style: Tema.cuerpo),
-            const SizedBox(height: 8),
-          ],
-          Text(
-            'El orden de las ${route.paradas.length} paradas lo decide flota: mete cada pedido '
-            'nuevo donde agrega menos kilómetros y luego mejora el recorrido con 2-opt.',
-            style: Tema.etiqueta,
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.account_tree_outlined, size: 18, color: Tema.azul),
+              SizedBox(width: 6),
+              Text('Cómo se calculó', style: TextStyle(color: Tema.texto, fontWeight: FontWeight.w700)),
+            ],
           ),
-          const SizedBox(height: 14),
-          const Text('Probar con otro motor', style: Tema.etiqueta),
-          const SizedBox(height: 6),
+          if (fuente.isNotEmpty) ChipFuente(fuente, prefijo: 'tramo con'),
+          Tooltip(
+            message: 'Flota mete cada pedido nuevo donde agrega menos kilómetros y luego mejora '
+                'el recorrido con 2-opt.',
+            child: Text('${route.paradas.length} paradas ordenadas con 2-opt', style: Tema.etiqueta),
+          ),
+          if (cambio)
+            Text(
+              'Se pidió ${Fuente.de(route.motor).etiqueta}, salió ${Fuente.de(fuente).etiqueta}',
+              style: const TextStyle(color: Tema.aviso, fontSize: 12, fontWeight: FontWeight.w600),
+            ),
           motorSelector,
         ],
       ),
