@@ -152,6 +152,10 @@ class _Contenido extends StatelessWidget {
           decoration: Tema.cajaTarjeta(),
           child: LineaDeEstado(estado: pedido.estado, historial: pedido.historial),
         ),
+        if (pedido.paquete != null) ...[
+          const SizedBox(height: 14),
+          _TuPaquete(paquete: pedido.paquete!),
+        ],
         const SizedBox(height: 14),
         if (plan != null && plan.tieneRuta)
           ClipRRect(
@@ -269,5 +273,44 @@ class _Contenido extends StatelessWidget {
         '${p.clima.isEmpty ? '' : ' con clima ${p.clima.replaceAll('_', ' ')}'}, '
         '$medio es la mejor opción'
         '${confianza == null ? '' : ' (el sistema estaba ${(confianza * 100).round()}% seguro)'}.';
+  }
+}
+
+class _TuPaquete extends StatelessWidget {
+  const _TuPaquete({required this.paquete});
+
+  final PaquetePedido paquete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paquete;
+    final partes = [
+      if (p.pesoKg != null) '${formatoNumero(p.pesoKg!, decimales: 2)} kg',
+      if (p.tieneMedidas)
+        '${formatoNumero(p.largoCm!)} × ${formatoNumero(p.anchoCm!)} × ${formatoNumero(p.altoCm!)} cm',
+      if (p.fragil) 'frágil',
+      if (p.refrigerado) 'refrigerado',
+      'prioridad ${nombrePrioridad(p.prioridad).toLowerCase()}',
+    ];
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: Tema.cajaTarjeta(),
+      child: Row(
+        children: [
+          const Icon(Icons.inventory_2_outlined, color: Tema.azul),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Tu paquete', style: Tema.etiqueta),
+                Text(partes.join(' · '),
+                    style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

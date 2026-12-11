@@ -178,8 +178,22 @@ class _DetalleContent extends StatelessWidget {
               ),
               const SizedBox(height: 18),
 
-              // ── Capa 1: estado ────────────────────────────────────────────────
-              _BandaEstado(detalle: detalle),
+              // ── Capa 1: estado y qué se manda ─────────────────────────────────
+              if (columnas == 2)
+                // Sin IntrinsicHeight: la línea de estado usa LayoutBuilder, que no lo soporta.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 3, child: _BandaEstado(detalle: detalle)),
+                    const SizedBox(width: Tema.espacio),
+                    Expanded(flex: 2, child: _TarjetaPaquete(paquete: detalle.paquete)),
+                  ],
+                )
+              else ...[
+                _BandaEstado(detalle: detalle),
+                const SizedBox(height: Tema.espacio),
+                _TarjetaPaquete(paquete: detalle.paquete),
+              ],
               const SizedBox(height: 22),
 
               // ── Capa 2: decisión ──────────────────────────────────────────────
@@ -342,6 +356,122 @@ class _BandaEstado extends StatelessWidget {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Qué se manda: peso, medidas, valor y las condiciones que usó el modelo para decidir.
+class _TarjetaPaquete extends StatelessWidget {
+  const _TarjetaPaquete({required this.paquete});
+
+  final PaquetePedido? paquete;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = paquete;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: Tema.cajaTarjeta(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.inventory_2_outlined, size: 18, color: Tema.azul),
+              SizedBox(width: 8),
+              Text('El paquete', style: Tema.tituloTarjeta),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (p == null)
+            const Text('Este pedido no trae los datos del paquete.', style: Tema.etiqueta)
+          else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (p.fragil)
+                  const _Marca(icono: Icons.wine_bar_outlined, texto: 'Frágil', color: Tema.aviso, fondo: Tema.avisoFondo),
+                if (p.refrigerado)
+                  const _Marca(icono: Icons.ac_unit, texto: 'Refrigerado', color: Tema.azul, fondo: Tema.infoFondo),
+                if (!p.fragil && !p.refrigerado)
+                  const _Marca(icono: Icons.check, texto: 'Sin cuidados especiales', color: Tema.textoMedio, fondo: Tema.suave),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 22,
+              runSpacing: 14,
+              children: [
+                _DatoPaquete(
+                  etiqueta: 'Peso',
+                  valor: p.pesoKg == null ? '—' : '${formatoNumero(p.pesoKg!, decimales: 2)} kg',
+                ),
+                _DatoPaquete(
+                  etiqueta: 'Medidas (L × A × H)',
+                  valor: p.tieneMedidas
+                      ? '${formatoNumero(p.largoCm!)} × ${formatoNumero(p.anchoCm!)} × ${formatoNumero(p.altoCm!)} cm'
+                      : '—',
+                ),
+                if (p.volumenL != null)
+                  _DatoPaquete(etiqueta: 'Volumen', valor: '${formatoNumero(p.volumenL!, decimales: 2)} L'),
+                if (p.valorDeclaradoMxn != null)
+                  _DatoPaquete(etiqueta: 'Valor declarado', valor: '\$${formatoNumero(p.valorDeclaradoMxn!)} MXN'),
+                _DatoPaquete(etiqueta: 'Prioridad', valor: nombrePrioridad(p.prioridad)),
+                _DatoPaquete(etiqueta: 'Zona de destino', valor: nombreZona(p.zonaDestino)),
+                _DatoPaquete(etiqueta: 'Tráfico', valor: nombreTrafico(p.trafico)),
+                if (p.horaSalida != null)
+                  _DatoPaquete(etiqueta: 'Hora de salida', valor: '${p.horaSalida.toString().padLeft(2, '0')}:00'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DatoPaquete extends StatelessWidget {
+  const _DatoPaquete({required this.etiqueta, required this.valor});
+
+  final String etiqueta;
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(etiqueta, style: Tema.etiqueta),
+        const SizedBox(height: 2),
+        Text(valor, style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
+class _Marca extends StatelessWidget {
+  const _Marca({required this.icono, required this.texto, required this.color, required this.fondo});
+
+  final IconData icono;
+  final String texto;
+  final Color color;
+  final Color fondo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: fondo, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 14, color: color),
+          const SizedBox(width: 5),
+          Text(texto, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
         ],
       ),
     );

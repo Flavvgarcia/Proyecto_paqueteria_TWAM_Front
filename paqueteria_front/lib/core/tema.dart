@@ -128,3 +128,28 @@ IconData iconoMedio(String medio) => switch (medio) {
   'dron' => Icons.flight,
   _ => Icons.inventory_2_outlined,
 };
+
+String nombrePrioridad(String? p) => switch (p) {
+  'mismo_dia' => 'Mismo día',
+  'express' => 'Express',
+  'normal' => 'Normal',
+  null || '' => '—',
+  final String otra => otra,
+};
+
+String nombreZona(String? z) => switch (z) {
+  'centro' => 'Centro',
+  'residencial' => 'Residencial',
+  'periferia' => 'Periferia',
+  'rural' => 'Rural',
+  null || '' => '—',
+  final String otra => otra,
+};
+
+String nombreTrafico(String? t) => switch (t) {
+  'bajo' => 'Bajo',
+  'medio' => 'Medio',
+  'alto' => 'Alto',
+  null || '' => '—',
+  final String otro => otro,
+};

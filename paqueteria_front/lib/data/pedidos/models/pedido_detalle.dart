@@ -20,6 +20,7 @@ class PedidoDetalle {
     this.parada,
     this.distanciaKm,
     this.distanciaFuente,
+    this.paquete,
   });
 
   final String folio;
@@ -54,6 +55,9 @@ class PedidoDetalle {
   /// La distancia con la que decidió el modelo y quién la midió.
   final num? distanciaKm;
   final String? distanciaFuente;
+
+  /// Lo que se mandó: peso, medidas, frágil, refrigerado, valor, zona, tráfico, hora.
+  final PaquetePedido? paquete;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -116,6 +120,9 @@ class PedidoDetalle {
           : null,
       distanciaKm: _numericValue(json['distancia_km']),
       distanciaFuente: _firstString([json['distancia_fuente']]),
+      paquete: json['paquete'] is Map
+          ? PaquetePedido.fromJson(Map<String, dynamic>.from(json['paquete'] as Map))
+          : null,
     );
   }
 }
@@ -155,6 +162,58 @@ class ClimaPedido {
       fuente: _stringValue(json['fuente']),
       hora: _firstString([json['hora']]),
       aviso: _firstString([json['aviso']]),
+    );
+  }
+}
+
+/// El paquete tal como se validó al crear el pedido.
+class PaquetePedido {
+  const PaquetePedido({
+    this.pesoKg,
+    this.largoCm,
+    this.anchoCm,
+    this.altoCm,
+    this.volumenL,
+    this.valorDeclaradoMxn,
+    this.fragil = false,
+    this.refrigerado = false,
+    this.prioridad,
+    this.zonaDestino,
+    this.trafico,
+    this.horaSalida,
+  });
+
+  final num? pesoKg;
+  final num? largoCm;
+  final num? anchoCm;
+  final num? altoCm;
+  final num? volumenL;
+  final num? valorDeclaradoMxn;
+  final bool fragil;
+  final bool refrigerado;
+  final String? prioridad;
+  final String? zonaDestino;
+  final String? trafico;
+  final int? horaSalida;
+
+  bool get tieneMedidas => largoCm != null && anchoCm != null && altoCm != null;
+
+  factory PaquetePedido.fromJson(Map<String, dynamic> json) {
+    // El backend guarda las casillas como 0/1 (o true/false en pedidos viejos).
+    bool casilla(Object? v) => v == true || v == 1;
+    return PaquetePedido(
+      pesoKg: _numericValue(json['peso_kg']),
+      largoCm: _numericValue(json['largo_cm']),
+      anchoCm: _numericValue(json['ancho_cm']),
+      altoCm: _numericValue(json['alto_cm']),
+      volumenL: _numericValue(json['volumen_l']),
+      valorDeclaradoMxn: _numericValue(json['valor_declarado_mxn']),
+      fragil: casilla(json['fragil']),
+      refrigerado: casilla(json['refrigerado']),
+      prioridad: _firstString([json['prioridad']]),
+      zonaDestino: _firstString([json['zona_destino']]),
+      trafico: _firstString([json['trafico']]),
+      horaSalida: json['hora_salida'] is num ? (json['hora_salida'] as num).toInt() : null,
     );
   }
 }

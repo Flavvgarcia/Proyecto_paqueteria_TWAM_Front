@@ -97,6 +97,16 @@ class Pedido {
     return value is String ? value.trim().toLowerCase() : null;
   }
 
+  /// Peso y cuidados del paquete (vienen en `paquete` desde que el backend lo regresa).
+  num? get pesoKg {
+    final v = paquete['peso_kg'];
+    return v is num ? v : null;
+  }
+
+  bool get fragil => paquete['fragil'] == true || paquete['fragil'] == 1;
+  bool get refrigerado =>
+      paquete['refrigerado'] == true || paquete['refrigerado'] == 1;
+
   double? get distanciaKm {
     final value = paquete['distancia_km'];
     if (value is num) return value.toDouble();
