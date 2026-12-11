@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 import 'core/api_client.dart';
 import 'core/sesion.dart';
+import 'core/tema.dart';
 import 'data/auth/service/auth_service.dart';
 import 'routes/app_routes.dart'; // Importar el router
 
@@ -44,10 +45,7 @@ class PaqueteriaApp extends StatelessWidget {
       title: 'Llevo',
       routerConfig: appRouter, // Usar la configuración del router
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+      theme: Tema.material(),
     );
   }
 }
