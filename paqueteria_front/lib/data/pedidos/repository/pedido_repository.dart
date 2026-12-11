@@ -25,13 +25,19 @@ class PedidoRepository {
         .toList();
   }
 
-  Future<Pedido> getById(String key) async {
-    final response = await _client.get('$_path/$key');
+  /// Los pedidos que creó la cuenta con sesión (vista del cliente).
+  Future<List<Pedido>> getMine() async {
+    final response = await _client.get('/mis-pedidos');
     final data = _unwrapResponse(response.data);
-    if (data is! Map) {
-      throw const FormatException('El servidor no devolvio un pedido valido.');
+    if (data is! List) {
+      throw const FormatException(
+        'El servidor no devolvio una lista de pedidos.',
+      );
     }
-    return Pedido.fromJson(Map<String, dynamic>.from(data));
+    return data
+        .whereType<Map>()
+        .map((json) => Pedido.fromJson(Map<String, dynamic>.from(json)))
+        .toList();
   }
 
   Future<PedidoDetalle> getDetalle(String folio) async {
@@ -56,27 +62,12 @@ class PedidoRepository {
     );
   }
 
-  Future<Pedido> update(String key, Pedido pedido) async {
-    final response = await _client.put('$_path/$key', data: pedido.toJson());
-    final data = _unwrapResponse(response.data);
-    if (data is! Map) {
-      throw const FormatException(
-        'El servidor no devolvio el pedido actualizado.',
-      );
-    }
-    return Pedido.fromJson(Map<String, dynamic>.from(data));
-  }
-
   Future<void> updateEstado(String folio, String estado) async {
     await _client.patch(
       '$_path/${Uri.encodeComponent(folio)}',
       data: {'estado': estado},
     );
   }
-
-  Future<void> delete(String key) async {
-    await _client.delete('$_path/$key');
-  } // Method Invalid: Eliminar un pedido por su clave
 
   dynamic _unwrapResponse(dynamic responseData) {
     if (responseData is Map && responseData['data'] != null) {

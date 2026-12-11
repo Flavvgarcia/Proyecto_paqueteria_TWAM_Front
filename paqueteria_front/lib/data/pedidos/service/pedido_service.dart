@@ -3,15 +3,18 @@ import '../models/pedido_create_request.dart';
 import '../models/pedido_detalle.dart';
 import '../repository/pedido_repository.dart';
 
+/// Lo que el backend sabe hacer con los pedidos. No hay "editar" ni "borrar": un pedido
+/// solo cambia de estado (registrado -> en camino -> entregado, o cancelado).
 class PedidoService {
   PedidoService({PedidoRepository? repository})
     : _repository = repository ?? PedidoRepository();
 
   final PedidoRepository _repository;
 
-  Future<List<Pedido>> listar() => _repository.getAll(); //Funciona
+  Future<List<Pedido>> listar() => _repository.getAll();
 
-  Future<Pedido> obtener(String key) => _repository.getById(key); //Funciona
+  /// Solo los pedidos de la cuenta con sesión (cliente).
+  Future<List<Pedido>> misPedidos() => _repository.getMine();
 
   Future<PedidoDetalle> obtenerDetalle(String folio) =>
       _repository.getDetalle(folio);
@@ -23,10 +26,4 @@ class PedidoService {
     PedidoCreateRequest request, {
     required String idempotencyKey,
   }) => _repository.create(request, idempotencyKey: idempotencyKey);
-
-  Future<Pedido> actualizar(String key, Pedido pedido) => //Funciona
-      _repository.update(key, pedido);
-
-  Future<void> eliminar(String key) =>
-      _repository.delete(key); //Method Invalid: Eliminar un pedido por su clave
 }

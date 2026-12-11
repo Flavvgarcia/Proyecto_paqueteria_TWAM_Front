@@ -13,6 +13,7 @@ class PedidoDetalle {
     this.planB = false,
     this.motorRuta,
     this.climaInfo,
+    this.siguientes = const [],
   });
 
   final String folio;
@@ -28,6 +29,9 @@ class PedidoDetalle {
   final bool planB;
   final String? motorRuta;
   final ClimaPedido? climaInfo;
+
+  /// A qué estados se puede pasar desde el actual (lo calcula el backend).
+  final List<String> siguientes;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -72,6 +76,9 @@ class PedidoDetalle {
       climaInfo: rawClimaInfo is Map
           ? ClimaPedido.fromJson(Map<String, dynamic>.from(rawClimaInfo))
           : null,
+      siguientes: (json['siguientes'] is List ? json['siguientes'] as List : const [])
+          .whereType<String>()
+          .toList(),
     );
   }
 }
@@ -101,14 +108,18 @@ class ClimaPedido {
 }
 
 class PedidoEvento {
-  const PedidoEvento({required this.estado, required this.fecha});
+  const PedidoEvento({required this.estado, required this.fecha, this.por});
 
   final String estado;
   final String fecha;
 
+  /// Quién hizo el cambio, p. ej. "Ana (repartidor)". Null en eventos viejos o sin sesión.
+  final String? por;
+
   factory PedidoEvento.fromJson(Map<String, dynamic> json) => PedidoEvento(
     estado: _stringValue(json['estado']),
     fecha: _stringValue(json['fecha']),
+    por: _firstString([json['por']]),
   );
 }
 

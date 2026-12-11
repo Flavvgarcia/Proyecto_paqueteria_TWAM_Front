@@ -10,6 +10,10 @@ class Pedido {
   final String estado;
   final Map<String, dynamic> paquete;
   final DateTime? creadoEn;
+  final String? vehiculo;
+
+  /// A qué estados se puede pasar desde el actual (viene en GET /mis-pedidos).
+  final List<String> siguientes;
 
   const Pedido({
     this.id,
@@ -21,6 +25,8 @@ class Pedido {
     required this.estado,
     required this.paquete,
     this.creadoEn,
+    this.vehiculo,
+    this.siguientes = const [],
   });
 
   factory Pedido.fromJson(Map<String, dynamic> json) {
@@ -47,6 +53,8 @@ class Pedido {
       'historial',
       'distancia_km',
       'distancia_fuente',
+      'motor',
+      'clima',
     ]) {
       if (json.containsKey(key)) paquete.putIfAbsent(key, () => json[key]);
     }
@@ -63,7 +71,24 @@ class Pedido {
       estado: json['estado'] as String? ?? 'registrado',
       paquete: paquete,
       creadoEn: DateTime.tryParse(json['creado_en']?.toString() ?? ''),
+      vehiculo: json['vehiculo'] is String ? json['vehiculo'] as String : null,
+      siguientes: (json['siguientes'] is List ? json['siguientes'] as List : const [])
+          .whereType<String>()
+          .toList(),
     );
+  }
+
+  /// Con qué se calculó la ruta de verdad: "openrouteservice", "dijkstra", "estimado"...
+  String? get fuenteRuta {
+    final plan = paquete['plan'];
+    final fuente = plan is Map ? plan['fuente'] : null;
+    return fuente is String ? fuente : null;
+  }
+
+  num? get total {
+    final tarifa = paquete['tarifa'];
+    final valor = tarifa is Map ? tarifa['total'] : null;
+    return valor is num ? valor : null;
   }
 
   String? get prioridad {

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/auth/service/auth_service.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../widgets/admin_layout.dart';
@@ -19,6 +20,7 @@ class PedidoDetalleScreen extends StatefulWidget {
 class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
   final PedidoService _service = PedidoService();
   late Future<PedidoDetalle> _detalleFuture;
+  bool _cambiando = false;
 
   @override
   void initState() {
@@ -40,6 +42,52 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
     });
   }
 
+  /// Cambia el estado con PATCH /pedidos/<folio> (con la sesión del admin) y recarga.
+  Future<void> _cambiarEstado(String folio, String nuevo) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_accionLabel(nuevo)),
+        content: Text(
+          nuevo == 'en_camino'
+              ? '¿Despachar el pedido $folio? Sale su vehículo completo: '
+                    'todos los pedidos que lleva pasan a «en camino».'
+              : '¿Confirmas ${_accionLabel(nuevo).toLowerCase()} el pedido $folio?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: _accionColor(nuevo),
+            ),
+            child: Text(_accionLabel(nuevo)),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    setState(() => _cambiando = true);
+    try {
+      await _service.actualizarEstado(folio, nuevo);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pedido $folio: ${_statusLabel(nuevo)}')),
+      );
+      _reintentar();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(mensajeDeError(error))));
+    } finally {
+      if (mounted) setState(() => _cambiando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminLayout(
@@ -56,7 +104,12 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          return _DetalleContent(detalle: snapshot.data!);
+          return _DetalleContent(
+            detalle: snapshot.data!,
+            cambiando: _cambiando,
+            onCambiarEstado: (nuevo) =>
+                _cambiarEstado(snapshot.data!.folio, nuevo),
+          );
         },
       ),
     );
@@ -76,9 +129,15 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
 }
 
 class _DetalleContent extends StatelessWidget {
-  const _DetalleContent({required this.detalle});
+  const _DetalleContent({
+    required this.detalle,
+    required this.cambiando,
+    required this.onCambiarEstado,
+  });
 
   final PedidoDetalle detalle;
+  final bool cambiando;
+  final ValueChanged<String> onCambiarEstado;
 
   @override
   Widget build(BuildContext context) {
@@ -94,6 +153,14 @@ class _DetalleContent extends StatelessWidget {
         );
         final rightColumn = Column(
           children: [
+            if (detalle.siguientes.isNotEmpty) ...[
+              _StateActionsCard(
+                siguientes: detalle.siguientes,
+                busy: cambiando,
+                onSelected: onCambiarEstado,
+              ),
+              const SizedBox(height: 16),
+            ],
             _VehicleCard(detalle: detalle),
             const SizedBox(height: 16),
             if (detalle.tarifa != null) ...[
@@ -723,6 +790,14 @@ class _HistoryCard extends StatelessWidget {
                                   fontSize: 11,
                                 ),
                               ),
+                              if (events[index].por != null)
+                                Text(
+                                  'por ${events[index].por}',
+                                  style: const TextStyle(
+                                    color: Color(0xFF687494),
+                                    fontSize: 11,
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -734,6 +809,71 @@ class _HistoryCard extends StatelessWidget {
     );
   }
 }
+
+/// Botones para pasar el pedido a los estados que permite el backend ("siguientes").
+class _StateActionsCard extends StatelessWidget {
+  const _StateActionsCard({
+    required this.siguientes,
+    required this.busy,
+    required this.onSelected,
+  });
+
+  final List<String> siguientes;
+  final bool busy;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return _DetailCard(
+      title: 'Cambiar estado',
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final estado in siguientes)
+            estado == 'cancelado'
+                ? OutlinedButton.icon(
+                    onPressed: busy ? null : () => onSelected(estado),
+                    icon: Icon(_accionIcon(estado), size: 18),
+                    label: Text(_accionLabel(estado)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _accionColor(estado),
+                      side: BorderSide(color: _accionColor(estado)),
+                    ),
+                  )
+                : FilledButton.icon(
+                    onPressed: busy ? null : () => onSelected(estado),
+                    icon: Icon(_accionIcon(estado), size: 18),
+                    label: Text(_accionLabel(estado)),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accionColor(estado),
+                    ),
+                  ),
+        ],
+      ),
+    );
+  }
+}
+
+String _accionLabel(String estado) => switch (estado) {
+  'en_camino' => 'Despachar',
+  'entregado' => 'Marcar entregado',
+  'cancelado' => 'Cancelar pedido',
+  _ => estado,
+};
+
+IconData _accionIcon(String estado) => switch (estado) {
+  'en_camino' => Icons.local_shipping_outlined,
+  'entregado' => Icons.check_circle_outline,
+  'cancelado' => Icons.close,
+  _ => Icons.arrow_forward,
+};
+
+Color _accionColor(String estado) => switch (estado) {
+  'entregado' => const Color(0xFF15945F),
+  'cancelado' => const Color(0xFFC63827),
+  _ => const Color(0xFF2857B2),
+};
 
 class _DetailCard extends StatelessWidget {
   const _DetailCard({required this.title, required this.child});
