@@ -105,9 +105,21 @@ class _AdminAssistantShellState extends State<AdminAssistantShell> {
       final suggestions = rawSuggestions is List
           ? rawSuggestions.whereType<String>().toList()
           : const <String>[];
+      // Qué entendió el clasificador (TF-IDF + regresión logística) y qué tan seguro estaba.
+      final intent = response['intencion'];
+      final confidence = response['confianza'];
+      final byRule = response['por_regla_de_dominio'] == true;
       if (!mounted) return;
       setState(() {
-        _messages.add(_ChatMessage(text: answer, isAssistant: true));
+        _messages.add(
+          _ChatMessage(
+            text: answer,
+            isAssistant: true,
+            intent: intent is String ? intent : null,
+            confidence: confidence is num ? confidence.toDouble() : null,
+            byRule: byRule,
+          ),
+        );
         if (rawData is Map && validResponseFolio != null) {
           _currentFolio = validResponseFolio;
         } else if (rawData is Map && detectedFolio != null) {
@@ -425,15 +437,40 @@ class _MessageBubble extends StatelessWidget {
               : null,
           borderRadius: BorderRadius.circular(9),
         ),
-        child: Text(
-          message.text,
-          style: TextStyle(
-            color: message.isError
-                ? const Color(0xFFB42318)
-                : const Color(0xFF18294D),
-            fontSize: 13,
-            height: 1.45,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message.text,
+              style: TextStyle(
+                color: message.isError
+                    ? const Color(0xFFB42318)
+                    : const Color(0xFF18294D),
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+            if (message.intent != null) ...[
+              const SizedBox(height: 6),
+              Tooltip(
+                message: message.byRule
+                    ? 'Lo decidió una regla del dominio: la pregunta no es del negocio.'
+                    : 'Intención que detectó el clasificador (TF-IDF + regresión '
+                          'logística, entrenado con el corpus) y su confianza.',
+                child: Text(
+                  'entendí: ${message.intent!.replaceAll('_', ' ')}'
+                  '${message.confidence == null ? '' : ' · ${(message.confidence! * 100).round()}%'}'
+                  '${message.byRule ? ' · por regla' : ''}',
+                  style: const TextStyle(
+                    color: Color(0xFF687494),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -501,9 +538,17 @@ class _ChatMessage {
     required this.text,
     required this.isAssistant,
     this.isError = false,
+    this.intent,
+    this.confidence,
+    this.byRule = false,
   });
 
   final String text;
   final bool isAssistant;
   final bool isError;
+
+  /// Lo que entendió el clasificador del asistente (solo en sus respuestas).
+  final String? intent;
+  final double? confidence;
+  final bool byRule;
 }
