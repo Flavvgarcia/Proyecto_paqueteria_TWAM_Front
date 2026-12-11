@@ -37,16 +37,42 @@ dispositivos disponibles. Para ver los dispositivos detectados:
 flutter devices
 ```
 
-La URL base de la API está configurada en `lib/core/api_client.dart` como
-`http://localhost:8080`. En el emulador estándar de Android, `localhost` apunta
-al propio emulador; para acceder a la máquina anfitriona, cambia la URL a
-`http://10.0.2.2:8080`. En un dispositivo físico, configura una dirección IP
+La URL base de la API se lee del archivo `.env` (no se sube a git). Créalo en
+`paqueteria_front/.env` con:
+
+```env
+URL_BACKEND=http://localhost:8080
+```
+
+Sin ese archivo la app no arranca. En el emulador estándar de Android,
+`localhost` apunta al propio emulador; para acceder a la máquina anfitriona usa
+`URL_BACKEND=http://10.0.2.2:8080`. En un dispositivo físico, configura una dirección IP
 alcanzable desde ese dispositivo. Al ejecutar en navegador, la API también
 debe permitir solicitudes desde el origen local de Flutter (CORS).
 
 El dashboard de administración consulta `GET /metricas?dias=14` y permite
 cambiar el periodo entre hoy, 7, 14, 30 y 90 días. La disponibilidad de las
 métricas de flota depende de que el servicio de flota también responda.
+
+## Inicio de sesión y roles
+
+El login es real: el backend guarda usuarios con contraseña cifrada y entrega
+un token de sesión (`POST /auth/login`). El front lo manda en cada petición
+como `Authorization: Bearer <token>` y lo guarda en el navegador para no perder
+la sesión al recargar. Si el backend responde 401 (sesión vencida), la app
+cierra la sesión y regresa al login.
+
+| Rol | Entra a | Puede |
+|---|---|---|
+| Administrador | `/dashboard` | todo: envíos, flota, rutas, cambiar cualquier estado |
+| Repartidor | `/repartidor/ruta/<su vehículo>` | ver solo su ruta, despachar y marcar entregado |
+| Cliente | `/mis-pedidos` | crear envíos, ver los suyos y cancelarlos mientras no salgan |
+
+"Crear cuenta" siempre crea un cliente. Al primer administrador lo crea el
+backend con `ADMIN_EMAIL`/`ADMIN_PASSWORD` de su `.env` (o con
+`docker compose exec pedidos python crear_usuario.py`), y él da de alta a los
+repartidores. Las rutas están protegidas en `lib/routes/app_routes.dart`: si
+alguien escribe una URL que no le toca, lo manda a su pantalla de inicio.
 
 ## Pruebas
 
@@ -63,16 +89,18 @@ paqueteria_front/
 ├── assets/
 │   └── images/                # Logos e imágenes de la aplicación
 ├── lib/
-│   ├── core/                  # Cliente HTTP y sesión del operador
+│   ├── core/                  # Cliente HTTP y sesión (token + usuario)
 │   ├── data/
+│   │   ├── asistente/
+│   │   ├── auth/              # Login, registro y usuario con sesión
 │   │   ├── flota/
-│   │   ├── operador/
 │   │   ├── pedidos/
 │   │   └── repartidor/        # Modelos, repositorios y servicios por dominio
 │   ├── routes/                # Navegación y rutas de la aplicación
 │   ├── screens/
 │   │   ├── admin/
 │   │   ├── auth/
+│   │   ├── cliente/           # Mis pedidos
 │   │   └── repartidor/        # Pantallas por rol
 │   ├── widgets/               # Componentes reutilizables y mapas
 │   └── main.dart              # Punto de entrada y configuración de la app
