@@ -14,6 +14,12 @@ class PedidoDetalle {
     this.motorRuta,
     this.climaInfo,
     this.siguientes = const [],
+    this.traza = const [],
+    this.decision,
+    this.peticion,
+    this.parada,
+    this.distanciaKm,
+    this.distanciaFuente,
   });
 
   final String folio;
@@ -32,6 +38,22 @@ class PedidoDetalle {
 
   /// A qué estados se puede pasar desde el actual (lo calcula el backend).
   final List<String> siguientes;
+
+  /// Cada paso que hizo el backend al crear el pedido. Vacía en pedidos viejos.
+  final List<PasoTraza> traza;
+
+  /// Qué contestó el modelo (ranking, reglas). Null en pedidos viejos.
+  final DecisionMedio? decision;
+
+  /// Con qué X-Request-ID e Idempotency-Key se creó.
+  final PeticionInfo? peticion;
+
+  /// En qué parada va dentro del recorrido de su vehículo (solo si no se ha entregado).
+  final ParadaPedido? parada;
+
+  /// La distancia con la que decidió el modelo y quién la midió.
+  final num? distanciaKm;
+  final String? distanciaFuente;
 
   factory PedidoDetalle.fromJson(Map<String, dynamic> json) {
     final rawHistorial = json['historial'];
@@ -79,6 +101,21 @@ class PedidoDetalle {
       siguientes: (json['siguientes'] is List ? json['siguientes'] as List : const [])
           .whereType<String>()
           .toList(),
+      traza: (json['traza'] is List ? json['traza'] as List : const [])
+          .whereType<Map>()
+          .map((paso) => PasoTraza.fromJson(Map<String, dynamic>.from(paso)))
+          .toList(),
+      decision: json['decision'] is Map
+          ? DecisionMedio.fromJson(Map<String, dynamic>.from(json['decision'] as Map))
+          : null,
+      peticion: json['peticion'] is Map
+          ? PeticionInfo.fromJson(Map<String, dynamic>.from(json['peticion'] as Map))
+          : null,
+      parada: json['parada'] is Map
+          ? ParadaPedido.fromJson(Map<String, dynamic>.from(json['parada'] as Map))
+          : null,
+      distanciaKm: _numericValue(json['distancia_km']),
+      distanciaFuente: _firstString([json['distancia_fuente']]),
     );
   }
 }
@@ -88,11 +125,23 @@ class ClimaPedido {
     required this.vientoKmh,
     required this.rafagasKmh,
     required this.fuente,
+    this.lluviaMm,
+    this.hora,
+    this.aviso,
   });
 
   final num? vientoKmh;
   final num? rafagasKmh;
+  final num? lluviaMm;
+
+  /// open-meteo, supuesto (el servicio no respondió) o manual.
   final String fuente;
+
+  /// Para qué hora es el pronóstico, p. ej. "2026-12-11T14:00".
+  final String? hora;
+
+  /// Por qué se supuso el clima, cuando la fuente es "supuesto".
+  final String? aviso;
 
   factory ClimaPedido.fromJson(Map<String, dynamic> json) {
     final rawDetalle = json['detalle'];
@@ -102,9 +151,128 @@ class ClimaPedido {
     return ClimaPedido(
       vientoKmh: _numericValue(detalle['viento_kmh']),
       rafagasKmh: _numericValue(detalle['rafagas_kmh']),
+      lluviaMm: _numericValue(detalle['lluvia_mm']),
       fuente: _stringValue(json['fuente']),
+      hora: _firstString([json['hora']]),
+      aviso: _firstString([json['aviso']]),
     );
   }
+}
+
+/// Un paso de la traza: "rutas calculó el plan: 13 min (openrouteservice)" a los 115 ms.
+class PasoTraza {
+  const PasoTraza({
+    required this.texto,
+    required this.servicio,
+    this.ms,
+    this.hora,
+  });
+
+  final String texto;
+  final String servicio;
+  final num? ms;
+  final String? hora;
+
+  factory PasoTraza.fromJson(Map<String, dynamic> json) => PasoTraza(
+    texto: _stringValue(json['texto']),
+    servicio: _firstString([json['servicio']]) ?? 'pedidos',
+    ms: _numericValue(json['ms']),
+    hora: _firstString([json['hora']]),
+  );
+}
+
+class OpcionMedio {
+  const OpcionMedio({required this.medio, required this.confianza});
+
+  final String medio;
+  final double confianza;
+}
+
+/// Lo que contestó el servicio recomendar al elegir el medio.
+class DecisionMedio {
+  const DecisionMedio({
+    required this.modelo,
+    this.ranking = const [],
+    this.preferido,
+    this.corregidoPorReglas = false,
+    this.alternativas = const [],
+    this.planB = false,
+    this.razon,
+  });
+
+  final String modelo;
+  final List<OpcionMedio> ranking;
+  final String? preferido;
+  final bool corregidoPorReglas;
+
+  /// Los medios que sí cumplen las reglas del negocio.
+  final List<String> alternativas;
+  final bool planB;
+  final String? razon;
+
+  /// Los medios que el modelo propuso pero las reglas no dejaron usar.
+  List<String> get descartados => [
+    for (final opcion in ranking)
+      if (alternativas.isNotEmpty && !alternativas.contains(opcion.medio))
+        opcion.medio,
+  ];
+
+  factory DecisionMedio.fromJson(Map<String, dynamic> json) {
+    final rawRanking = json['ranking'];
+    return DecisionMedio(
+      modelo: _firstString([json['modelo']]) ?? '',
+      ranking: [
+        if (rawRanking is List)
+          for (final item in rawRanking.whereType<Map>())
+            if (item['medio'] is String && item['confianza'] is num)
+              OpcionMedio(
+                medio: item['medio'] as String,
+                confianza: (item['confianza'] as num).toDouble(),
+              ),
+      ],
+      preferido: _firstString([json['preferido_por_modelo']]),
+      corregidoPorReglas: json['corregido_por_reglas'] == true,
+      alternativas: (json['alternativas'] is List ? json['alternativas'] as List : const [])
+          .whereType<String>()
+          .toList(),
+      planB: json['plan_b'] == true,
+      razon: _firstString([json['razon']]),
+    );
+  }
+}
+
+class PeticionInfo {
+  const PeticionInfo({this.id, this.idempotencyKey});
+
+  /// X-Request-ID: con él se buscan los logs de todos los servicios.
+  final String? id;
+  final String? idempotencyKey;
+
+  factory PeticionInfo.fromJson(Map<String, dynamic> json) => PeticionInfo(
+    id: _firstString([json['id']]),
+    idempotencyKey: _firstString([json['idempotency_key']]),
+  );
+}
+
+class ParadaPedido {
+  const ParadaPedido({
+    required this.orden,
+    required this.total,
+    this.kmAcumulado,
+    this.minAcumulado,
+  });
+
+  final int orden;
+  final int total;
+  final num? kmAcumulado;
+  final num? minAcumulado;
+
+  factory ParadaPedido.fromJson(Map<String, dynamic> json) => ParadaPedido(
+    orden: json['orden'] is num ? (json['orden'] as num).toInt() : 0,
+    total: json['total'] is num ? (json['total'] as num).toInt() : 0,
+    kmAcumulado: _numericValue(json['km_acumulado']),
+    minAcumulado: _numericValue(json['min_acumulado']),
+  );
 }
 
 class PedidoEvento {
@@ -131,6 +299,8 @@ class PlanPedido {
     required this.indicacion,
     required this.kilometros,
     required this.minutos,
+    this.fuente,
+    this.aviso,
   });
 
   final CoordenadaPedido? origen;
@@ -139,6 +309,12 @@ class PlanPedido {
   final String? indicacion;
   final num? kilometros;
   final num? minutos;
+
+  /// Con qué se calculó DE VERDAD: openrouteservice, dijkstra, estimado o linea_recta.
+  final String? fuente;
+
+  /// Por qué no se usó el motor pedido (p. ej. "ORS no respondió: se usó Dijkstra").
+  final String? aviso;
 
   bool get tieneRuta => origen != null && destino != null;
 
@@ -168,6 +344,8 @@ class PlanPedido {
           : null,
       kilometros: _numericValue(json['km']),
       minutos: _numericValue(json['minutos']),
+      fuente: _firstString([json['fuente']]),
+      aviso: _firstString([json['aviso']]),
     );
   }
 }
