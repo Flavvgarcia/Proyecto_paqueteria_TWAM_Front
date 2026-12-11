@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../core/operador_session.dart';
+import '../core/sesion.dart';
+import '../data/auth/service/auth_service.dart';
 
 class RepartidorTopBar extends StatelessWidget {
   const RepartidorTopBar({super.key});
@@ -33,10 +34,17 @@ class RepartidorTopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
+          if (Sesion.usuario != null) ...[
+            Text(
+              Sesion.usuario!.nombre,
+              style: const TextStyle(color: Color(0xFF526080), fontSize: 13),
+            ),
+            const SizedBox(width: 8),
+          ],
           TextButton(
-            onPressed: () {
-              OperadorSession.end();
-              context.go('/repartidor/login');
+            onPressed: () async {
+              await AuthService().cerrarSesion();
+              if (context.mounted) context.go('/login');
             },
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFF526080),
@@ -44,12 +52,12 @@ class RepartidorTopBar extends StatelessWidget {
             child: const Text('Cerrar sesión'),
           ),
           const SizedBox(width: 8),
-          const CircleAvatar(
+          CircleAvatar(
             radius: 17,
-            backgroundColor: Color(0xFFE9EDFF),
+            backgroundColor: const Color(0xFFE9EDFF),
             child: Text(
-              'R',
-              style: TextStyle(
+              Sesion.usuario?.inicial ?? 'R',
+              style: const TextStyle(
                 color: Color(0xFF2857B2),
                 fontWeight: FontWeight.w700,
               ),

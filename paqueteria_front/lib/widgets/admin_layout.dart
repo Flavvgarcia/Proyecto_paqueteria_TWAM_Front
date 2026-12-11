@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/sesion.dart';
+import '../data/auth/service/auth_service.dart';
+
 class AdminLayout extends StatelessWidget {
   const AdminLayout({
     required this.currentRoute,
@@ -133,26 +136,29 @@ class _AdminSidebar extends StatelessWidget {
             onTap: () => onNavigate('/flota'),
           ),
           const Spacer(),
-          const Row(
+          Row(
             children: [
               CircleAvatar(
                 radius: 17,
-                backgroundColor: Color(0xFFE9EDFF),
+                backgroundColor: const Color(0xFFE9EDFF),
                 child: Text(
-                  'A',
-                  style: TextStyle(
+                  Sesion.usuario?.inicial ?? 'A',
+                  style: const TextStyle(
                     color: AdminLayout.blue,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              SizedBox(width: 10),
-              Text(
-                'Administrador',
-                style: TextStyle(
-                  color: Color(0xFFDCE5F2),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  Sesion.usuario?.nombre ?? 'Administrador',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFDCE5F2),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
@@ -160,7 +166,10 @@ class _AdminSidebar extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
-              onPressed: () => context.go('/login'),
+              onPressed: () async {
+                await AuthService().cerrarSesion();
+                if (context.mounted) context.go('/login');
+              },
               style: TextButton.styleFrom(
                 foregroundColor: const Color(0xFFDCE5F2),
                 padding: const EdgeInsets.only(left: 44, top: 2),

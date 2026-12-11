@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/operador_session.dart';
+import '../../core/sesion.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
 import '../../data/pedidos/service/pedido_service.dart';
 import '../../data/repartidor/models/repartidor_ruta.dart';
@@ -141,13 +141,13 @@ class _RutaRepartidorScreenState extends State<RutaRepartidorScreen> {
     return error.toString();
   }
 
+  /// Solo 401 (sesión vencida o inválida) cierra la sesión. Un 403 significa "tu rol no
+  /// puede hacer esto": se muestra el mensaje y la sesión sigue.
   void _redirectIfUnauthorized(Object error) {
-    if (error is DioException &&
-        (error.response?.statusCode == 401 ||
-            error.response?.statusCode == 403)) {
-      OperadorSession.end();
+    if (error is DioException && error.response?.statusCode == 401) {
+      Sesion.cerrar();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go('/repartidor/login');
+        if (mounted) context.go('/login');
       });
     }
   }
@@ -181,7 +181,11 @@ class _RutaRepartidorScreenState extends State<RutaRepartidorScreen> {
                             route: route,
                             activeStop: activeStop,
                             loading: _loading,
-                            onBack: () => context.go('/repartidor/pedidos'),
+                            // Elegir otro vehículo es cosa del admin; el repartidor solo
+                            // tiene el suyo.
+                            onBack: Sesion.usuario?.esAdmin == true
+                                ? () => context.go('/repartidor/pedidos')
+                                : null,
                           ),
                           const SizedBox(height: 18),
                           _RouteEngineSelector(
@@ -239,7 +243,7 @@ class _RoutePageHeading extends StatelessWidget {
   final RepartidorRuta? route;
   final ParadaRuta? activeStop;
   final bool loading;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -277,17 +281,19 @@ class _RoutePageHeading extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TextButton.icon(
-          onPressed: onBack,
-          style: TextButton.styleFrom(
-            alignment: Alignment.centerLeft,
-            foregroundColor: const Color(0xFF526080),
-            padding: EdgeInsets.zero,
+        if (onBack != null) ...[
+          TextButton.icon(
+            onPressed: onBack,
+            style: TextButton.styleFrom(
+              alignment: Alignment.centerLeft,
+              foregroundColor: const Color(0xFF526080),
+              padding: EdgeInsets.zero,
+            ),
+            icon: const Icon(Icons.arrow_back, size: 18),
+            label: const Text('Elegir otro vehículo'),
           ),
-          icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('Elegir otro vehículo'),
-        ),
-        const SizedBox(height: 7),
+          const SizedBox(height: 7),
+        ],
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -521,6 +527,8 @@ class _RouteContent extends StatelessWidget {
             current: current,
             busy: isBusy,
             onChangeState: onChangeState,
+            // El backend solo deja cancelar al admin (el repartidor marca en camino/entregado).
+            canCancel: Sesion.usuario?.esAdmin == true,
           ),
         ],
       ],
@@ -993,11 +1001,13 @@ class _RouteActionBar extends StatelessWidget {
     required this.current,
     required this.busy,
     required this.onChangeState,
+    required this.canCancel,
   });
 
   final ParadaRuta? current;
   final bool busy;
   final ValueChanged<String> onChangeState;
+  final bool canCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -1006,25 +1016,27 @@ class _RouteActionBar extends StatelessWidget {
     if (state == 'en_camino') {
       return Row(
         children: [
-          Expanded(
-            child: SizedBox(
-              height: 52,
-              child: OutlinedButton.icon(
-                onPressed: busy ? null : () => onChangeState('cancelado'),
-                icon: const Icon(Icons.close),
-                label: const Text('Cancelar'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFC63827),
-                  side: const BorderSide(color: Color(0xFFC63827)),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
+          if (canCancel) ...[
+            Expanded(
+              child: SizedBox(
+                height: 52,
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : () => onChangeState('cancelado'),
+                  icon: const Icon(Icons.close),
+                  label: const Text('Cancelar'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFC63827),
+                    side: const BorderSide(color: Color(0xFFC63827)),
+                    textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           Expanded(
             flex: 2,
             child: SizedBox(

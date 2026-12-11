@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/operador_session.dart';
+import '../../core/sesion.dart';
 import '../../data/flota/models/flota.dart';
 import '../../data/flota/service/flota_service.dart';
 import '../../widgets/admin_layout.dart';
@@ -62,13 +62,13 @@ class _RepartidorPedidosScreenState extends State<RepartidorPedidosScreen> {
     return error.toString();
   }
 
+  /// Solo 401 (sesión vencida o inválida) cierra la sesión. Un 403 significa "tu rol no
+  /// puede hacer esto": se muestra el mensaje y la sesión sigue.
   void _redirectIfUnauthorized(Object error) {
-    if (error is DioException &&
-        (error.response?.statusCode == 401 ||
-            error.response?.statusCode == 403)) {
-      OperadorSession.end();
+    if (error is DioException && error.response?.statusCode == 401) {
+      Sesion.cerrar();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go('/repartidor/login');
+        if (mounted) context.go('/login');
       });
     }
   }
