@@ -245,7 +245,11 @@ class _Contenido extends StatelessWidget {
       'en_camino' when parada?.minAcumulado != null =>
         'Va en camino: llega en unos ${formatoNumero(parada!.minAcumulado!)} min.',
       'en_camino' => 'Va en camino.',
-      _ => 'Registrado: sale cuando despachen su vehículo.',
+      'registrado' when p.esperaVehiculo && p.enEspera != null =>
+        'Esperando vehículo: vas ${p.enEspera!.posicion}.º en la fila. Sale en cuanto se libere uno.',
+      'registrado' when p.esperaVehiculo =>
+        'Esperando vehículo: sale en cuanto se libere uno.',
+      _ => 'Registrado: sale cuando el repartidor inicie su ruta.',
     };
   }
 

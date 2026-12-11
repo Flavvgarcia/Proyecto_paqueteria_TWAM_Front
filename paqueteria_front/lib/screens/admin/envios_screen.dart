@@ -635,7 +635,17 @@ class _MedioCelda extends StatelessWidget {
             children: [
               Text(nombreMedio(pedido.medio),
                   style: const TextStyle(color: Tema.texto, fontWeight: FontWeight.w600)),
-              Text(pedido.vehiculo ?? 'sin asignar', style: Tema.etiqueta, overflow: TextOverflow.ellipsis),
+              if (pedido.vehiculo != null)
+                Text(pedido.vehiculo!, style: Tema.etiqueta, overflow: TextOverflow.ellipsis)
+              else if (pedido.estado == 'registrado')
+                // Sin vehículo y registrado: está en la cola de espera.
+                const Text(
+                  'en espera de vehículo',
+                  style: TextStyle(color: Tema.aviso, fontSize: 12, fontWeight: FontWeight.w700),
+                  overflow: TextOverflow.ellipsis,
+                )
+              else
+                const Text('sin vehículo', style: Tema.etiqueta),
             ],
           ),
         ),

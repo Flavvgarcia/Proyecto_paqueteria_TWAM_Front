@@ -155,6 +155,24 @@ void main() {
     expect(p.zonaDestino, 'periferia');
   });
 
+  test('an order without a vehicle reads its place in the waiting queue', () {
+    final pedido = PedidoDetalle.fromJson({
+      'folio': 'LL-11',
+      'estado': 'registrado',
+      'medio': 'camioneta',
+      'vehiculo': null,
+      'en_espera': {'posicion': 2, 'de': 5, 'medio': 'camioneta'},
+    });
+
+    expect(pedido.esperaVehiculo, isTrue);
+    expect(pedido.enEspera?.posicion, 2);
+    expect(pedido.enEspera?.de, 5);
+    expect(
+      PedidoDetalle.fromJson({'folio': 'X', 'estado': 'registrado', 'vehiculo': 'CAM-01'}).esperaVehiculo,
+      isFalse,
+    );
+  });
+
   test('older orders without trace or decision still parse', () {
     final pedido = PedidoDetalle.fromJson({'folio': 'VIEJO', 'estado': 'entregado'});
     expect(pedido.traza, isEmpty);

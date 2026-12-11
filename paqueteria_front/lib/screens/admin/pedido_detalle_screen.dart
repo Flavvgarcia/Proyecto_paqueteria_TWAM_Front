@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/sesion.dart';
 import '../../core/tema.dart';
 import '../../data/auth/service/auth_service.dart';
 import '../../data/pedidos/models/pedido_detalle.dart';
@@ -95,6 +96,24 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
     }
   }
 
+  /// Pide a la flota un vehículo ya para un pedido de la cola (POST /pedidos/<folio>/asignar).
+  Future<void> _asignar(String folio) async {
+    setState(() => _cambiando = true);
+    try {
+      await _service.asignarVehiculo(folio);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pedido $folio: vehículo asignado')),
+      );
+      _reintentar();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(mensajeDeError(error))));
+    } finally {
+      if (mounted) setState(() => _cambiando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdminLayout(
@@ -116,6 +135,7 @@ class _PedidoDetalleScreenState extends State<PedidoDetalleScreen> {
             detalle: detalle,
             cambiando: _cambiando,
             onCambiarEstado: (nuevo) => _cambiarEstado(detalle.folio, nuevo),
+            onAsignar: () => _asignar(detalle.folio),
           );
         },
       ),
@@ -139,11 +159,13 @@ class _DetalleContent extends StatelessWidget {
     required this.detalle,
     required this.cambiando,
     required this.onCambiarEstado,
+    required this.onAsignar,
   });
 
   final PedidoDetalle detalle;
   final bool cambiando;
   final ValueChanged<String> onCambiarEstado;
+  final VoidCallback onAsignar;
 
   @override
   Widget build(BuildContext context) {
@@ -175,6 +197,7 @@ class _DetalleContent extends StatelessWidget {
                 detalle: detalle,
                 cambiando: cambiando,
                 onCambiarEstado: onCambiarEstado,
+                onAsignar: onAsignar,
               ),
               const SizedBox(height: 18),
 
@@ -229,14 +252,22 @@ class _Encabezado extends StatelessWidget {
     required this.detalle,
     required this.cambiando,
     required this.onCambiarEstado,
+    required this.onAsignar,
   });
 
   final PedidoDetalle detalle;
   final bool cambiando;
   final ValueChanged<String> onCambiarEstado;
+  final VoidCallback onAsignar;
 
   @override
   Widget build(BuildContext context) {
+    // «En camino» lo marca el repartidor cuando sale (el backend se lo niega al admin):
+    // aquí el admin solo ve cancelar / marcar entregado, y «Asignar vehículo» si está en cola.
+    final acciones = [
+      for (final e in detalle.siguientes)
+        if (e != 'en_camino' || Sesion.usuario?.esAdmin != true) e,
+    ];
     return Wrap(
       spacing: 16,
       runSpacing: 12,
@@ -269,12 +300,18 @@ class _Encabezado extends StatelessWidget {
             ),
           ],
         ),
-        if (detalle.siguientes.isNotEmpty)
+        if (acciones.isNotEmpty || detalle.esperaVehiculo)
           Wrap(
             spacing: 10,
             runSpacing: 8,
             children: [
-              for (final estado in detalle.siguientes)
+              if (detalle.esperaVehiculo)
+                FilledButton.icon(
+                  onPressed: cambiando ? null : onAsignar,
+                  icon: const Icon(Icons.local_shipping_outlined, size: 18),
+                  label: const Text('Asignar vehículo'),
+                ),
+              for (final estado in acciones)
                 estado == 'cancelado'
                     ? OutlinedButton.icon(
                         onPressed: cambiando ? null : () => onCambiarEstado(estado),
@@ -325,6 +362,10 @@ class _BandaEstado extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LineaDeEstado(estado: detalle.estado, historial: detalle.historial),
+          if (detalle.esperaVehiculo) ...[
+            const SizedBox(height: 16),
+            _AvisoCola(lugar: detalle.enEspera, medio: detalle.medio),
+          ],
           const Divider(height: 32),
           Wrap(
             spacing: 28,
@@ -334,7 +375,7 @@ class _BandaEstado extends StatelessWidget {
                 icono: iconoMedio(detalle.medio),
                 etiqueta: 'Vehículo',
                 valor: vehiculo == null
-                    ? 'Sin asignar (se asigna al despachar)'
+                    ? 'En espera de ${nombreMedio(detalle.medio).toLowerCase()}'
                     : '$vehiculo · ${nombreMedio(detalle.medio)}',
               ),
               if (parada != null && parada.total > 0)
@@ -355,6 +396,50 @@ class _BandaEstado extends StatelessWidget {
                       '${parada.kmAcumulado == null ? '' : ' (${formatoNumero(parada.kmAcumulado!)} km)'}',
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "En espera de vehículo": su lugar en la cola y qué va a pasar.
+class _AvisoCola extends StatelessWidget {
+  const _AvisoCola({required this.lugar, required this.medio});
+
+  final LugarEnCola? lugar;
+  final String medio;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = lugar;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Tema.avisoFondo, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.hourglass_top_rounded, color: Tema.aviso),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l == null
+                      ? 'En espera de vehículo'
+                      : 'En espera de vehículo · ${l.posicion}.º de ${l.de} en la cola',
+                  style: const TextStyle(color: Tema.aviso, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'No había ${nombreMedio(medio).toLowerCase()} con espacio. Sale solo en cuanto se '
+                  'libere uno (primero los express, luego los más antiguos). También puedes '
+                  'intentarlo ya con «Asignar vehículo».',
+                  style: const TextStyle(color: Tema.aviso, fontSize: 12.5),
+                ),
+              ],
+            ),
           ),
         ],
       ),

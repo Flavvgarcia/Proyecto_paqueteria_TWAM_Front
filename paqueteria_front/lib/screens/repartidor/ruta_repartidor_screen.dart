@@ -748,7 +748,8 @@ class _CurrentOrderCard extends StatelessWidget {
               style: const TextStyle(color: Color(0xFF687494), fontSize: 12),
             ),
           ],
-          if (stop.estado == 'registrado') ...[
+          // «Salir a ruta» es del repartidor: el backend no deja al admin marcar «en camino».
+          if (stop.estado == 'registrado' && Sesion.usuario?.esAdmin != true) ...[
             const SizedBox(height: 18),
             SizedBox(
               height: 50,
