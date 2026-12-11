@@ -67,6 +67,48 @@ void main() {
     expect(pedidos.single.total, 120);
   });
 
+  test('a plan B (503 with folio) still counts as created and returns the folio', () async {
+    final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response<Object?>(
+              requestOptions: options,
+              statusCode: 503,
+              data: {'folio': 'AB12CD34', 'plan_b': true},
+            ),
+          );
+        },
+      ),
+    );
+    const request = PedidoCreateRequest(
+      pesoKg: 1,
+      largoCm: 10,
+      anchoCm: 10,
+      altoCm: 10,
+      valorDeclaradoMxn: 100,
+      horaSalida: 10,
+      fragil: false,
+      refrigerado: false,
+      prioridad: 'normal',
+      zonaDestino: 'centro',
+      trafico: 'bajo',
+      destinoLat: 19.7024,
+      destinoLng: -101.1923,
+      clima: 'auto',
+      motor: 'ors',
+      modelo: 'arbol',
+    );
+
+    final folio = await PedidoRepository(client: dio).create(
+      request,
+      idempotencyKey: 'clave-de-prueba-1',
+    );
+
+    expect(folio, 'AB12CD34');
+  });
+
   test('POSTs the create payload with its idempotency key', () async {
     final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080'));
     RequestOptions? capturedRequest;

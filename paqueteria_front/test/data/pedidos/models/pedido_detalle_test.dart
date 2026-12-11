@@ -126,6 +126,35 @@ void main() {
     expect(pedido.distanciaFuente, 'dijkstra');
   });
 
+  test('reads the package data (weight, size, care flags)', () {
+    final pedido = PedidoDetalle.fromJson({
+      'folio': 'LL-10',
+      'estado': 'registrado',
+      'paquete': {
+        'peso_kg': 0.31,
+        'largo_cm': 11.7,
+        'ancho_cm': 7.6,
+        'alto_cm': 10.6,
+        'volumen_l': 0.94,
+        'fragil': 1,
+        'refrigerado': 0,
+        'valor_declarado_mxn': 4603.0,
+        'prioridad': 'mismo_dia',
+        'zona_destino': 'periferia',
+        'trafico': 'medio',
+        'hora_salida': 3,
+      },
+    });
+
+    final p = pedido.paquete!;
+    expect(p.pesoKg, 0.31);
+    expect(p.tieneMedidas, isTrue);
+    expect(p.fragil, isTrue);
+    expect(p.refrigerado, isFalse);
+    expect(p.horaSalida, 3);
+    expect(p.zonaDestino, 'periferia');
+  });
+
   test('older orders without trace or decision still parse', () {
     final pedido = PedidoDetalle.fromJson({'folio': 'VIEJO', 'estado': 'entregado'});
     expect(pedido.traza, isEmpty);
