@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/sesion.dart';
 import '../../data/auth/service/auth_service.dart';
@@ -163,7 +164,10 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
                             for (final pedido in _pedidos)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: _PedidoCard(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () => context.go('/seguimiento/${pedido.folio}'),
+                                  child: _PedidoCard(
                                   pedido: pedido,
                                   cancelando: _cancelando == pedido.folio,
                                   onCancelar: pedido.siguientes.contains(
@@ -172,6 +176,7 @@ class _MisPedidosScreenState extends State<MisPedidosScreen> {
                                           pedido.estado == 'registrado'
                                       ? () => _cancelar(pedido)
                                       : null,
+                                  ),
                                 ),
                               ),
                         ],
@@ -240,6 +245,7 @@ class _PedidoCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+              const Icon(Icons.chevron_right, color: Color(0xFF687494)),
             ],
           ),
           const SizedBox(height: 8),

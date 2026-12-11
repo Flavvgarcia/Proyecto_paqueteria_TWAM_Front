@@ -7,7 +7,9 @@ import '../screens/admin/dashboard_screen.dart';
 import '../screens/admin/envios_screen.dart';
 import '../screens/admin/flota_screen.dart';
 import '../screens/admin/pedido_detalle_screen.dart';
+import '../screens/admin/sistema_screen.dart';
 import '../screens/cliente/mis_pedidos_screen.dart';
+import '../screens/cliente/seguimiento_screen.dart';
 import '../screens/repartidor/pedidos_screen.dart';
 import '../screens/repartidor/ruta_repartidor_screen.dart';
 import '../widgets/admin_assistant_shell.dart';
@@ -27,6 +29,11 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/mis-pedidos',
       builder: (context, state) => const MisPedidosScreen(),
+    ),
+    GoRoute(
+      path: '/seguimiento/:folio',
+      builder: (context, state) =>
+          SeguimientoScreen(folio: state.pathParameters['folio']!),
     ),
     GoRoute(
       path: '/repartidor/pedidos',
@@ -62,6 +69,10 @@ final GoRouter appRouter = GoRouter(
           builder: (context, state) => const FlotaScreen(),
         ),
         GoRoute(
+          path: '/sistema',
+          builder: (context, state) => const SistemaScreen(),
+        ),
+        GoRoute(
           path: '/envios/:folio',
           builder: (context, state) =>
               PedidoDetalleScreen(folio: state.pathParameters['folio']!),
@@ -76,6 +87,7 @@ const _publicas = {'/login', '/repartidor/login'};
 bool _esAreaAdmin(String path) =>
     path == '/dashboard' ||
     path == '/flota' ||
+    path == '/sistema' ||
     path == '/envios' ||
     path.startsWith('/envios/') ||
     path == '/repartidor/pedidos'; // elegir cualquier vehículo: solo el admin
